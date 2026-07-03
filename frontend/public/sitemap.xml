@@ -28,15 +28,59 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://zrbus.ddns.net/autobus/beograd-zrenjanin</loc>
-    <lastmod>2026-06-17</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://zrbus.ddns.net/red-voznje</loc>
+    <lastmod>2026-07-03</lastmod>
   </url>
   <url>
-    <loc>https://zrbus.ddns.net/autobus/kikinda-zrenjanin</loc>
-    <lastmod>2026-06-17</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://zrbus.ddns.net/red-voznje/1</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/2</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/3</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/4</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/5</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/6</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/7</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/8</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/9</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/10</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/11</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/12</loc>
+    <lastmod>2026-07-03</lastmod>
+  </url>
+  <url>
+    <loc>https://zrbus.ddns.net/red-voznje/13</loc>
+    <lastmod>2026-07-03</lastmod>
   </url>
 </urlset>
