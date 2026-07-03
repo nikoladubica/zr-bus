@@ -1,7 +1,8 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { Lines } from './lines.entity';
-import { LINES_REPOSITORY } from 'src/utils/constants';
+import { LinesRoutes } from 'src/lines-routes/lines-routes.entity';
+import { LINES_REPOSITORY, LINES_ROUTES_REPOSITORY } from 'src/utils/constants';
 import { CreateLineDto } from './dto/create-line.dto';
 import { UpdateLineDto } from './dto/update-line.dto';
 
@@ -10,6 +11,8 @@ export class LinesService {
     constructor(
         @Inject(LINES_REPOSITORY)
         private linesRepository: Repository<Lines>,
+        @Inject(LINES_ROUTES_REPOSITORY)
+        private linesRoutesRepository: Repository<LinesRoutes>,
     ) {}
 
     async findAll(category?: string): Promise<Lines[]> {
@@ -31,12 +34,39 @@ export class LinesService {
             order: { direction: 'ASC' },
         });
 
-        return lines.filter((line) => {
+        const filtered = lines.filter((line) => {
             const cities = new Set(
                 line.linesLocations.map((ll) => ll.locations?.city).filter(Boolean),
             );
             return cities.has(fromCity) && cities.has(toCity);
         });
+
+        return this.attachRoutes(filtered);
+    }
+
+    // Attach each line's route geometry (GeoJSON LineString) so the public map can draw it.
+    private async attachRoutes(lines: Lines[]): Promise<Lines[]> {
+        const ids = lines.map((l) => l.id);
+        if (ids.length === 0) return lines;
+
+        const rows = await this.linesRoutesRepository
+            .createQueryBuilder('lr')
+            .innerJoin('lr.lines', 'line')
+            .select(['ST_AsGeoJSON(lr.route) AS route', 'line.id AS line_id'])
+            .where('line.id IN (:...ids)', { ids })
+            .getRawMany();
+
+        const routeByLine = new Map<number, unknown>();
+        for (const row of rows) {
+            if (!routeByLine.has(row.line_id)) {
+                routeByLine.set(row.line_id, JSON.parse(row.route));
+            }
+        }
+
+        return lines.map((line) => ({
+            ...line,
+            route: routeByLine.get(line.id) ?? null,
+        })) as Lines[];
     }
 
     async create(dto: CreateLineDto): Promise<Lines> {

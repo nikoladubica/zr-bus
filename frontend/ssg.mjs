@@ -30,6 +30,7 @@ try {
 
 const corridorRoutes = [
     '/autobus/novi-sad-zrenjanin',
+    '/autobus/zrenjanin-novi-sad',
     '/autobus/beograd-zrenjanin',
     '/autobus/kikinda-zrenjanin',
 ];
@@ -62,8 +63,8 @@ async function fetchLoaderData(routePath) {
         const parts = slug.split('-');
         const zrIdx = parts.indexOf('zrenjanin');
         if (zrIdx < 0) return null;
-        const from = parts.slice(0, zrIdx).join('-');
-        const to = 'zrenjanin';
+        const from = zrIdx === 0 ? 'zrenjanin' : parts.slice(0, zrIdx).join('-');
+        const to = zrIdx === 0 ? parts.slice(1).join('-') : 'zrenjanin';
         try {
             const linesRes = await fetch(`${apiUrl}/lines/intercity?from=${from}&to=${to}`);
             if (!linesRes.ok) return { lines: [], stopsByLine: {}, departuresByEntry: {} };

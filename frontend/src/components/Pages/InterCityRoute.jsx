@@ -24,6 +24,14 @@ const CORRIDORS = {
         canonical: '/autobus/novi-sad-zrenjanin',
         fromLabel: 'Novi Sad', toLabel: 'Zrenjanin',
     },
+    'zrenjanin-novi-sad': {
+        from: 'zrenjanin', to: 'novi-sad',
+        title: 'Autobus Zrenjanin — Novi Sad: red vožnje i cene | ZR Bus',
+        description: 'Red vožnje autobusa Zrenjanin – Novi Sad: polasci, prevoznik i cena karte.',
+        canonical: '/autobus/zrenjanin-novi-sad',
+        fromLabel: 'Zrenjanin', toLabel: 'Novi Sad',
+        defaultDirection: 'B',
+    },
     'beograd-zrenjanin': {
         from: 'beograd', to: 'zrenjanin',
         title: 'Autobus Beograd — Zrenjanin: red vožnje i cene | ZR Bus',
@@ -321,10 +329,11 @@ const InterCityRoute = ({ corridor }) => {
 
     useEffect(() => {
         if (lines.length > 0 && !activeLineId) {
-            const dirA = lines.find((l) => l.direction === 'A') ?? lines[0];
-            setActiveLineId(dirA.id);
+            const preferred = config.defaultDirection ?? 'A';
+            const dir = lines.find((l) => l.direction === preferred) ?? lines[0];
+            setActiveLineId(dir.id);
         }
-    }, [lines, activeLineId]);
+    }, [lines, activeLineId, config]);
 
     const jsonLd = useMemo(() => lines.length ? [
         {

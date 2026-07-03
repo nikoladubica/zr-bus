@@ -12,6 +12,7 @@ import MapLineSwitcher from './Map/MapLineSwitcher';
 
 const INTERCITY_CORRIDORS = [
     { slug: 'novi-sad-zrenjanin', lat: 'Novi Sad – Zrenjanin', cyr: 'Нови Сад – Зрењанин', operator: 'Gea Tours', color: '#1A73E8' },
+    { slug: 'zrenjanin-novi-sad', lat: 'Zrenjanin – Novi Sad', cyr: 'Зрењанин – Нови Сад', operator: 'Gea Tours', color: '#1A73E8' },
     { slug: 'beograd-zrenjanin', lat: 'Beograd – Zrenjanin', cyr: 'Београд – Зрењанин', operator: null, color: '#34A853' },
     { slug: 'kikinda-zrenjanin', lat: 'Kikinda – Zrenjanin', cyr: 'Кикинда – Зрењанин', operator: null, color: '#EA4335' },
 ];

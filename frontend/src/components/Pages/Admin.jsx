@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MapContainer, Marker, TileLayer, useMapEvents } from 'react-leaflet';
+import { MapContainer, Marker, Polyline, TileLayer, useMapEvents } from 'react-leaflet';
 import { Link, useNavigate } from 'react-router';
+import L from 'leaflet';
 
 import ToastContainer, { ToastProvider, useToast } from '../UI/Toast';
-import { DEPARTURES_API, LINES_API, LINES_LOCATIONS_API, LOCATIONS_API, authFetch } from '../../utils/api';
+import { DEPARTURES_API, LINES_API, LINES_LOCATIONS_API, LINES_ROUTES, LOCATIONS_API, authFetch } from '../../utils/api';
 import { position } from '../../utils/enums';
+import { getDistance } from '../../utils/helpers';
 import useStore from '../../store/client/useStore';
 
 // ─── shared helpers ────────────────────────────────────────────────────────────
 
-const TABS = ['Linije', 'Stanice', 'Dodela stanica', 'Polasci'];
+const TABS = ['Linije', 'Stanice', 'Dodela stanica', 'Polasci', 'Rute'];
 
 const DAY_TYPES = [
     { value: 'workday', label: 'Radni dan' },
@@ -757,6 +759,313 @@ const DeparturesTab = () => {
 
 // ─── Root Admin component ───────────────────────────────────────────────────────
 
+// ─── ROUTES TAB ────────────────────────────────────────────────────────────────
+
+const DOT_COLOR = '#c0392b';
+const END_COLOR = '#0a7d2c';
+const EXISTING_COLOR = '#2255cc';
+
+const makeDot = (color) =>
+    L.divIcon({
+        className: 'route-dot',
+        html: `<div style="width:12px;height:12px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.7)"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+    });
+const midDot = makeDot(DOT_COLOR);
+const endDot = makeDot(END_COLOR);
+
+const fmtDistance = (m) => (m == null ? '—' : `${(m / 1000).toFixed(2)} km`);
+
+// Straight-line length of a [{lat,lng}] path, in meters.
+const pathLength = (pts) => {
+    let sum = 0;
+    for (let i = 1; i < pts.length; i++) {
+        sum += getDistance([pts[i - 1].lat, pts[i - 1].lng], [pts[i].lat, pts[i].lng]);
+    }
+    return sum;
+};
+
+// Approx planar point-to-segment distance (fine at city scale, lat/lng as x/y).
+const segmentDistance = (lat, lng, a, b) => {
+    const ax = a.lng, ay = a.lat, bx = b.lng, by = b.lat;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 === 0 ? 0 : ((lng - ax) * dx + (lat - ay) * dy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    const cx = ax + t * dx, cy = ay + t * dy;
+    return Math.hypot(lng - cx, lat - cy);
+};
+
+// Index at which to insert a click that landed on the polyline (splits nearest segment).
+const nearestSegmentInsertIndex = (pts, lat, lng) => {
+    let best = 1;
+    let bestDist = Infinity;
+    for (let i = 0; i < pts.length - 1; i++) {
+        const d = segmentDistance(lat, lng, pts[i], pts[i + 1]);
+        if (d < bestDist) { bestDist = d; best = i + 1; }
+    }
+    return best;
+};
+
+const RoutesTab = () => {
+    const { addToast } = useToast();
+    const [lines, setLines] = useState([]);
+    const [selectedLineId, setSelectedLineId] = useState('');
+    const [points, setPoints] = useState([]); // [{ lat, lng }] — straight-line route vertices
+    const [mode, setMode] = useState('edit'); // 'edit' | 'delete'
+    const [existing, setExisting] = useState([]);
+    const [saveTarget, setSaveTarget] = useState('');
+    const [snapping, setSnapping] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        fetch(LINES_API).then((r) => r.json()).then(setLines).catch(() => {});
+    }, []);
+
+    const loadExisting = useCallback((lineId) => {
+        if (!lineId) { setExisting([]); return; }
+        fetch(`${LINES_ROUTES}/${lineId}`)
+            .then((r) => r.json())
+            .then((data) => setExisting(Array.isArray(data) ? data : []))
+            .catch(() => setExisting([]));
+    }, []);
+
+    useEffect(() => { loadExisting(selectedLineId); }, [selectedLineId, loadExisting]);
+
+    const resetEditor = () => { setPoints([]); setSaveTarget(''); setMode('edit'); };
+
+    const appendPoint = useCallback((lat, lng) => setPoints((p) => [...p, { lat, lng }]), []);
+    const insertPoint = (lat, lng) => setPoints((p) => {
+        if (p.length < 2) return [...p, { lat, lng }];
+        const idx = nearestSegmentInsertIndex(p, lat, lng);
+        const next = p.slice();
+        next.splice(idx, 0, { lat, lng });
+        return next;
+    });
+    const movePoint = (i, latlng) => setPoints((p) => p.map((pt, idx) => (idx === i ? { lat: latlng.lat, lng: latlng.lng } : pt)));
+    const deletePoint = (i) => setPoints((p) => p.filter((_, idx) => idx !== i));
+
+    const handleMapClick = useCallback((lat, lng) => {
+        if (mode === 'edit') appendPoint(lat, lng);
+    }, [mode, appendPoint]);
+
+    const reversePoints = () => setPoints((p) => [...p].reverse());
+
+    // Load another line's saved route into the editor as new points (e.g. to build the
+    // opposite direction: copy from direction A, then reverse, then save as a new route).
+    const handleCopyFromLine = async (fromLineId) => {
+        if (!fromLineId) return;
+        const res = await fetch(`${LINES_ROUTES}/${fromLineId}`);
+        const data = await res.json().catch(() => []);
+        const routes = Array.isArray(data) ? data : [];
+        if (routes.length === 0) { addToast('Ta linija nema sačuvanu rutu.', 'error'); return; }
+        const src = routes[0];
+        setPoints(src.route?.coordinates?.map(([lng, lat]) => ({ lat, lng })) ?? []);
+        setSaveTarget('');
+        setMode('edit');
+        addToast(routes.length > 1 ? `Učitana prva od ${routes.length} ruta.` : 'Tačke učitane.', 'success');
+    };
+
+    // Generate: use the current points as waypoints and replace them with a road-following
+    // path from OpenRouteService. Optional — skip it to keep straight lines between points.
+    const handleGenerate = async () => {
+        if (points.length < 2) { addToast('Dodaj bar dve tačke.', 'error'); return; }
+        if (points.length > 50) { addToast('Previše tačaka za generisanje (maks. 50). Prvo pojednostavi.', 'error'); return; }
+        setSnapping(true);
+        const coordinates = points.map((p) => [p.lng, p.lat]);
+        const res = await authFetch(`${LINES_ROUTES}/generate`, { method: 'POST', body: JSON.stringify({ coordinates }) });
+        setSnapping(false);
+        if (res.ok) {
+            const data = await res.json();
+            setPoints(data.route.coordinates.map(([lng, lat]) => ({ lat, lng })));
+            addToast('Ruta prilagođena putevima.', 'success');
+        } else {
+            const err = await res.json().catch(() => ({}));
+            addToast(`Greška: ${err.message ?? res.status}`, 'error');
+        }
+    };
+
+    const handleSave = async () => {
+        if (!selectedLineId) { addToast('Izaberi liniju.', 'error'); return; }
+        if (points.length < 2) { addToast('Ruta mora imati bar dve tačke.', 'error'); return; }
+        setSaving(true);
+        const coordinates = points.map((p) => [p.lng, p.lat]);
+        const res = saveTarget
+            ? await authFetch(`${LINES_ROUTES}/${saveTarget}`, { method: 'PATCH', body: JSON.stringify({ coordinates }) })
+            : await authFetch(LINES_ROUTES, { method: 'POST', body: JSON.stringify({ lineId: Number(selectedLineId), coordinates }) });
+        setSaving(false);
+        if (res.ok) {
+            addToast(saveTarget ? 'Ruta izmenjena.' : 'Ruta sačuvana.', 'success');
+            resetEditor();
+            loadExisting(selectedLineId);
+        } else {
+            const err = await res.json().catch(() => ({}));
+            addToast(`Greška: ${err.message ?? res.status}`, 'error');
+        }
+    };
+
+    const handleEditExisting = (r) => {
+        setPoints(r.route?.coordinates?.map(([lng, lat]) => ({ lat, lng })) ?? []);
+        setSaveTarget(String(r.id));
+        setMode('edit');
+    };
+
+    const handleDeleteRoute = async (id) => {
+        if (!window.confirm('Obrisati ovu rutu?')) return;
+        const res = await authFetch(`${LINES_ROUTES}/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+            addToast('Ruta obrisana.', 'success');
+            if (String(saveTarget) === String(id)) resetEditor();
+            loadExisting(selectedLineId);
+        } else {
+            addToast('Greška pri brisanju.', 'error');
+        }
+    };
+
+    const linePositions = points.map((p) => [p.lat, p.lng]);
+    const referencePositions = useMemo(
+        () => existing
+            .filter((r) => String(r.id) !== String(saveTarget))
+            .map((r) => ({ id: r.id, positions: r.route?.coordinates?.map(([lng, lat]) => [lat, lng]) ?? [] })),
+        [existing, saveTarget],
+    );
+    const lengthM = useMemo(() => pathLength(points), [points]);
+    const selectedLine = lines.find((l) => String(l.id) === String(selectedLineId));
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <label className={winLabel} style={{ marginBottom: 0 }}>Linija:</label>
+                <select className="win-input" style={{ width: 'auto', flex: 1 }} value={selectedLineId}
+                    onChange={(e) => { setSelectedLineId(e.target.value); resetEditor(); }}>
+                    <option value="">— Izaberi liniju —</option>
+                    {lines.map((l) => (
+                        <option key={l.id} value={l.id}>{l.number} – {l.lat_name} ({l.direction})</option>
+                    ))}
+                </select>
+            </div>
+
+            {selectedLineId && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <label className={winLabel} style={{ marginBottom: 0 }}>Kopiraj tačke sa linije:</label>
+                    <select className="win-input" style={{ width: 'auto', flex: 1 }} value="" onChange={(e) => handleCopyFromLine(e.target.value)}>
+                        <option value="">— Izaberi liniju za kopiranje —</option>
+                        {lines.filter((l) => String(l.id) !== String(selectedLineId)).map((l) => (
+                            <option key={l.id} value={l.id}>{l.number} – {l.lat_name} ({l.direction})</option>
+                        ))}
+                    </select>
+                </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button type="button" className={mode === 'edit' ? winBtnSuccess : winBtn} onClick={() => setMode('edit')}>✏️ Uredi</button>
+                <button type="button" className={mode === 'delete' ? winBtnDanger : winBtn} onClick={() => setMode('delete')}>🗑 Obriši tačke</button>
+                <span style={{ fontSize: 11, marginLeft: 4 }}>{points.length} tačaka · {fmtDistance(lengthM)}</span>
+            </div>
+
+            <p style={{ fontSize: 11, margin: 0 }}>
+                {mode === 'edit'
+                    ? 'Klik na praznu mapu = nova tačka na kraju · klik na liniju = ubaci tačku · prevuci tačku = pomeri.'
+                    : 'Klik na tačku = obriši je. (Prevlačenje i dalje pomera tačku.)'}
+            </p>
+            <p style={{ fontSize: 11, margin: 0, opacity: 0.75 }}>
+                Postavi par tačaka pa <b>Generiši rutu</b> da prati puteve — zatim po potrebi doradi tačke.
+                Ili je nacrtaj ručno (prave linije) i sačuvaj bez generisanja.
+            </p>
+
+            <div style={{ height: 340, border: '2px solid #808080', flexShrink: 0 }}>
+                <MapContainer center={[position.lat, position.lng]} zoom={13} style={{ height: '100%', width: '100%' }} zoomControl={true}>
+                    <TileLayer url="https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png" />
+                    <MapClickHandler onMapClick={handleMapClick} />
+                    {referencePositions.map((r) => (
+                        <Polyline key={`ref-${r.id}`} positions={r.positions} pathOptions={{ color: EXISTING_COLOR, opacity: 0.35, weight: 3 }} />
+                    ))}
+                    {linePositions.length >= 2 && (
+                        <Polyline
+                            positions={linePositions}
+                            pathOptions={{ color: DOT_COLOR, weight: 4 }}
+                            eventHandlers={{ click: (e) => { if (mode === 'edit') insertPoint(e.latlng.lat, e.latlng.lng); } }}
+                        />
+                    )}
+                    {points.map((p, i) => (
+                        <Marker
+                            key={i}
+                            position={[p.lat, p.lng]}
+                            draggable
+                            icon={i === 0 || i === points.length - 1 ? endDot : midDot}
+                            eventHandlers={{
+                                dragend: (e) => movePoint(i, e.target.getLatLng()),
+                                click: () => { if (mode === 'delete') deletePoint(i); },
+                            }}
+                        />
+                    ))}
+                </MapContainer>
+            </div>
+
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button type="button" className={winBtn} onClick={() => setPoints((p) => p.slice(0, -1))} disabled={!points.length}>Poništi poslednju</button>
+                <button type="button" className={winBtn} onClick={reversePoints} disabled={points.length < 2} title="Obrni redosled tačaka (za suprotan smer)">⇄ Obrni tačke</button>
+                <button type="button" className={winBtnDanger} onClick={() => setPoints([])} disabled={!points.length}>Obriši sve</button>
+                <button
+                    type="button"
+                    className={winBtn}
+                    style={{ fontWeight: 'bold' }}
+                    onClick={handleGenerate}
+                    disabled={snapping || points.length < 2}
+                    title="Postavi tačke kao međutačke, pa ih spoji po putevima (OpenRouteService). Zameni trenutne tačke."
+                >
+                    {snapping ? 'Generišem…' : '🧭 Generiši rutu (prati puteve)'}
+                </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                <label className={winLabel} style={{ marginBottom: 0 }}>Sačuvaj kao:</label>
+                <select className="win-input" style={{ width: 'auto' }} value={saveTarget} onChange={(e) => setSaveTarget(e.target.value)}>
+                    <option value="">— Nova ruta —</option>
+                    {existing.map((r) => (
+                        <option key={r.id} value={r.id}>Zameni rutu #{r.id}</option>
+                    ))}
+                </select>
+                <button type="button" className={winBtnSuccess} onClick={handleSave} disabled={saving || !selectedLineId || points.length < 2}>
+                    {saving ? 'Čuvam…' : 'Sačuvaj rutu'}
+                </button>
+            </div>
+
+            {selectedLineId && (
+                <div>
+                    <div style={{ fontSize: 11, fontWeight: 'bold', margin: '4px 0' }}>
+                        Postojeće rute {selectedLine ? `— ${selectedLine.number}` : ''} ({existing.length})
+                    </div>
+                    {existing.length === 0 ? (
+                        <p style={{ fontSize: 11, margin: 0 }}>Nema sačuvanih ruta za ovu liniju.</p>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="win-table">
+                                <thead><tr><th>#</th><th>Tačaka</th><th></th></tr></thead>
+                                <tbody>
+                                    {existing.map((r) => (
+                                        <tr key={r.id} style={String(r.id) === String(saveTarget) ? { background: '#fff8b0' } : undefined}>
+                                            <td>{r.id}</td>
+                                            <td>{r.route?.coordinates?.length ?? 0}</td>
+                                            <td style={{ display: 'flex', gap: 4 }}>
+                                                <button className={winBtn} onClick={() => handleEditExisting(r)}>Uredi</button>
+                                                <button className={winBtnDanger} onClick={() => handleDeleteRoute(r.id)}>Obriši</button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+};
+
+// ─── ADMIN SHELL ─────────────────────────────────────────────────────────────
+
 const AdminInner = () => {
     const logout = useStore((s) => s.logout);
     const navigate = useNavigate();
@@ -773,6 +1082,7 @@ const AdminInner = () => {
             case 1: return <StopsTab />;
             case 2: return <AssignmentsTab />;
             case 3: return <DeparturesTab />;
+            case 4: return <RoutesTab />;
             default: return null;
         }
     }, [activeTab]);

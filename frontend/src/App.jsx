@@ -23,6 +23,7 @@ const App = () => {
             <Route path="o-nama" element={<PublicShell><About /></PublicShell>} />
             <Route path="red-voznje/:lineId?" element={<PublicShell><Timetable /></PublicShell>} />
             <Route path="autobus/novi-sad-zrenjanin" element={<PublicShell><InterCityRoute corridor="novi-sad-zrenjanin" /></PublicShell>} />
+            <Route path="autobus/zrenjanin-novi-sad" element={<PublicShell><InterCityRoute corridor="zrenjanin-novi-sad" /></PublicShell>} />
             <Route path="autobus/beograd-zrenjanin" element={<PublicShell><InterCityRoute corridor="beograd-zrenjanin" /></PublicShell>} />
             <Route path="autobus/kikinda-zrenjanin" element={<PublicShell><InterCityRoute corridor="kikinda-zrenjanin" /></PublicShell>} />
             <Route path="prijava" element={<Login />} />

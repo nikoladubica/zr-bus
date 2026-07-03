@@ -93,7 +93,7 @@ React-Leaflet 5. Multiple tile options in `utils/enums.js` (Grayscale, Light, OS
 
 Before building or deploying, copy each package's `.env.example` to `.env` and fill in real values. **Never commit `.env` files.**
 
-**`backend/.env`** — `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.ddns.net`), `PORT` (optional, defaults to 3000).
+**`backend/.env`** — `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.ddns.net`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator — `POST /lines-routes/generate`).
 
 **`frontend/.env`** — `VITE_API_URL` (backend origin, e.g. `https://api.zrbus.ddns.net`). Set at Vite build time; drives both the API base URL and the PWA service-worker cache pattern.
 
