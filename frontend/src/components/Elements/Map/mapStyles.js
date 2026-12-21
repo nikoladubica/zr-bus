@@ -1,8 +1,14 @@
-import { addProtocol } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 
-addProtocol('pmtiles', new Protocol().tile);
+// maplibre-gl resolves its worker relative to import.meta.url, which bundlers don't emit.
+maplibregl.setWorkerUrl(workerUrl);
+maplibregl.addProtocol('pmtiles', new Protocol().tile);
+
+// Passed as `mapLib` so react-map-gl renders with this configured instance, not its own copy.
+export { maplibregl };
 
 // Must match the bbox the .pmtiles file was extracted with (see public/tiles/README.md).
 export const TILES_BOUNDS = [[20.28, 45.28], [20.50, 45.46]];

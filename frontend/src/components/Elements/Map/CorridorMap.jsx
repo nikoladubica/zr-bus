@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import MapGL, { AttributionControl, Layer, Source } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import { getCorridorStyle } from './mapStyles';
+import { getCorridorStyle, maplibregl } from './mapStyles';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { useRetro } from '../../../context/RetroContext.jsx';
 
@@ -53,6 +53,7 @@ const CorridorMap = ({ lines, stopsByLine, activeLineId }) => {
     return (
         <MapGL
             ref={mapRef}
+            mapLib={maplibregl}
             initialViewState={
                 bounds
                     ? { bounds, fitBoundsOptions: { padding: 40 } }

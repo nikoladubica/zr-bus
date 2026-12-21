@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapGL, { AttributionControl, Layer, Marker, Source } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import { getHomeStyle, TILES_BOUNDS } from './mapStyles';
+import { getHomeStyle, maplibregl, TILES_BOUNDS } from './mapStyles';
 import { getClosestStation } from '../../../utils/helpers';
 import { position } from '../../../utils/enums';
 import useStore from '../../../store/client/useStore';
@@ -59,7 +59,7 @@ const Map = () => {
         const map = mapRef.current;
         if (!map || mapCenter?.lat == null || mapCenter?.lng == null) return;
         map.flyTo({
-            center: [mapCenter.lng, mapCenter.lat],
+            center: [Number(mapCenter.lng), Number(mapCenter.lat)],
             zoom: mapZoom,
             pitch: mapZoom >= 16 ? STOP_PITCH : map.getPitch(),
             essential: true,
@@ -162,12 +162,13 @@ const Map = () => {
     }
 
     return (
-        <div className="relative w-full h-full">
+        <div className="home-map relative w-full h-full">
             <MapGL
                 ref={mapRef}
+                mapLib={maplibregl}
                 initialViewState={{
-                    longitude: hasCenter ? mapCenter.lng : position.lng,
-                    latitude: hasCenter ? mapCenter.lat : position.lat,
+                    longitude: Number(hasCenter ? mapCenter.lng : position.lng),
+                    latitude: Number(hasCenter ? mapCenter.lat : position.lat),
                     zoom: mapZoom,
                 }}
                 mapStyle={getHomeStyle(theme, retro)}
@@ -183,7 +184,7 @@ const Map = () => {
                 onMouseLeave={() => setCursor('')}
                 onClick={handleClick}
             >
-                <AttributionControl compact position="bottom-right" />
+                <AttributionControl compact position="top-right" />
 
                 {routeGeoJson && (
                     <Source id="route" type="geojson" data={routeGeoJson}>
@@ -210,8 +211,8 @@ const Map = () => {
 
                 {!!currentLocation?.lat && !!currentLocation?.lng && (
                     <Marker
-                        longitude={currentLocation.lng}
-                        latitude={currentLocation.lat}
+                        longitude={Number(currentLocation.lng)}
+                        latitude={Number(currentLocation.lat)}
                         style={{ pointerEvents: 'none' }}
                     >
                         <div className="relative w-6 h-6 flex items-center justify-center">
@@ -230,7 +231,7 @@ const Map = () => {
                 className={`absolute right-3 top-1/2 -translate-y-1/2 z-[500] select-none ${
                     retro
                         ? 'win-btn text-xs'
-                        : 'w-9 h-9 rounded-full text-[11px] font-bold backdrop-blur-xl dark:bg-black/60 bg-white/80 border dark:border-white/15 border-black/10 dark:text-white/80 text-gray-700 shadow'
+                        : 'w-9 h-9 p-0 flex items-center justify-center rounded-full text-[11px] font-bold backdrop-blur-xl dark:bg-black/60 bg-white/80 border dark:border-white/15 border-black/10 dark:text-white/80 text-gray-700 shadow'
                 }`}
             >
                 2D
