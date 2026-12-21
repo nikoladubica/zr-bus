@@ -1,15 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useMap } from 'react-map-gl/maplibre';
 
+import { ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED } from './mapStyles';
 import useStore from '../../../store/client/useStore';
 import { useRetro } from '../../../context/RetroContext.jsx';
 import { useScript } from '../../../context/ScriptContext.jsx';
 
 const PITCH_3D = 55;
 const MIN_3D_PITCH = 5;
-// Same speeds as MapLibre's native Ctrl+drag rotate/pitch, so Cmd+drag feels identical.
-const ROTATE_SPEED = 0.8;
-const PITCH_SPEED = -0.5;
 
 const MapCameraControls = () => {
     const { current: mapRef } = useMap();
@@ -43,7 +41,7 @@ const MapCameraControls = () => {
         if (!map) return;
         const pitched = map.getPitch() >= MIN_3D_PITCH;
         if (is3d && !pitched) map.easeTo({ pitch: PITCH_3D });
-        if (!is3d && pitched) map.easeTo({ pitch: 0 });
+        if (!is3d && pitched) map.easeTo({ pitch: 0, bearing: 0 });
     }, [mapRef, is3d]);
 
     // MapLibre orbits on Ctrl+drag natively; this adds the same gesture for Cmd+drag (macOS).
@@ -56,8 +54,8 @@ const MapCameraControls = () => {
         const onMove = (e) => {
             if (!start) return;
             map.jumpTo({
-                bearing: start.bearing + (e.clientX - start.x) * ROTATE_SPEED,
-                pitch: start.pitch + (e.clientY - start.y) * PITCH_SPEED,
+                bearing: start.bearing + (e.clientX - start.x) * ORBIT_ROTATE_SPEED,
+                pitch: start.pitch + (e.clientY - start.y) * ORBIT_PITCH_SPEED,
             });
         };
         const onUp = () => {
@@ -85,12 +83,12 @@ const MapCameraControls = () => {
         };
     }, [mapRef]);
 
-    const label = script === 'cyrillic' ? 'Окрени мапу ка северу' : 'Okreni mapu ka severu';
+    const label = script === 'cyrillic' ? 'Север горе, 2D приказ' : 'Sever gore, 2D prikaz';
 
     return (
         <button
             type="button"
-            onClick={() => mapRef?.getMap().easeTo({ bearing: 0 })}
+            onClick={() => mapRef?.getMap().easeTo({ bearing: 0, pitch: 0 })}
             title={label}
             aria-label={label}
             className={`absolute right-3 bottom-[calc(26vh+0.75rem)] md:bottom-14 z-[3] select-none ${

@@ -3,7 +3,7 @@ import MapGL, { AttributionControl, Layer, Source } from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import MapCameraControls from './MapCameraControls';
-import { getCorridorStyle, maplibregl } from './mapStyles';
+import { getCorridorStyle, maplibregl, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED } from './mapStyles';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { useRetro } from '../../../context/RetroContext.jsx';
 
@@ -55,6 +55,8 @@ const CorridorMap = ({ lines, stopsByLine, activeLineId }) => {
         <MapGL
             ref={mapRef}
             mapLib={maplibregl}
+            rotateSpeed={ORBIT_ROTATE_SPEED}
+            pitchSpeed={ORBIT_PITCH_SPEED}
             initialViewState={
                 bounds
                     ? { bounds, fitBoundsOptions: { padding: 40 } }

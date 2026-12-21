@@ -10,6 +10,10 @@ maplibregl.addProtocol('pmtiles', new Protocol().tile);
 // Passed as `mapLib` so react-map-gl renders with this configured instance, not its own copy.
 export { maplibregl };
 
+// Half of MapLibre's defaults (0.8 / -0.5); shared by native Ctrl+drag and our Cmd+drag.
+export const ORBIT_ROTATE_SPEED = 0.4;
+export const ORBIT_PITCH_SPEED = -0.25;
+
 // Must match the bbox the .pmtiles file was extracted with (see public/tiles/README.md).
 export const TILES_BOUNDS = [[20.28, 45.28], [20.50, 45.46]];
 

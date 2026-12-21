@@ -3,7 +3,7 @@ import MapGL, { AttributionControl, Layer, Marker, Source } from 'react-map-gl/m
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import MapCameraControls from './MapCameraControls';
-import { getHomeStyle, maplibregl, TILES_BOUNDS } from './mapStyles';
+import { getHomeStyle, maplibregl, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED, TILES_BOUNDS } from './mapStyles';
 import { getClosestStation } from '../../../utils/helpers';
 import { position } from '../../../utils/enums';
 import useStore from '../../../store/client/useStore';
@@ -161,6 +161,8 @@ const Map = () => {
             <MapGL
                 ref={mapRef}
                 mapLib={maplibregl}
+                rotateSpeed={ORBIT_ROTATE_SPEED}
+                pitchSpeed={ORBIT_PITCH_SPEED}
                 initialViewState={{
                     longitude: Number(hasCenter ? mapCenter.lng : position.lng),
                     latitude: Number(hasCenter ? mapCenter.lat : position.lat),
