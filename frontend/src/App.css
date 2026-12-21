@@ -28,7 +28,14 @@
     display: none !important;
 }
 
-.leaflet-pulse {
+/* The mobile header overlays the top of the Home map; keep the attribution below it. */
+@media (max-width: 767px) {
+    .home-map .maplibregl-ctrl-top-right {
+        top: 6.5rem;
+    }
+}
+
+.map-pulse {
     animation: pulse-opacity 1.5s ease-in-out infinite;
 }
 

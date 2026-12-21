@@ -36,6 +36,7 @@ const createLineSlice = (set, get) => ({
     },
     mapCenter: position || { lat: null, lng: null },
     mapZoom: 13,
+    mapIs3d: false,
     sheetSnap: 'peek',
     allLinesLocations: [],
     closestStopInfo: null,
@@ -51,6 +52,10 @@ const createLineSlice = (set, get) => ({
     tripResults: [],
     tripLoading: false,
     tripError: null,
+
+    setMapIs3d: (value) => {
+        if (get().mapIs3d !== value) set({ mapIs3d: value });
+    },
 
     addFavourite: (locationId) => {
         set((state) => {

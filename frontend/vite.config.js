@@ -51,7 +51,9 @@ export default defineConfig({
         ],
       },
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2}'],
+        // Map tiles are read with HTTP range requests; precaching would download the whole file on install.
+        globIgnores: ['**/node_modules/**/*', 'tiles/**'],
       },
       devOptions: {
         enabled: true,
