@@ -29,7 +29,7 @@ zr-bus/
         ├── components/
         │   ├── Elements/       Header, Footer, Map, MapLineSwitcher
         │   ├── Pages/          Home, About
-        │   └── UI/             Button, Card (reusable)
+        │   └── UI/             Primitives: LineBadge, Icon, IconButton, Chip, TimeChip, SegmentedControl, Card, Eyebrow, Countdown, StatusPill, Button, BottomSheet, Toast (barrel: index.js)
         ├── context/            ThemeContext, ScriptContext (stubs)
         ├── store/client/       Zustand store (createLineSlice)
         └── utils/              api.js (endpoints), enums.js (tiles, defaults), helpers.js (Haversine)
@@ -101,5 +101,5 @@ Before building or deploying, copy each package's `.env.example` to `.env` and f
 
 - Backend: TypeScript, NestJS decorators, repository pattern
 - Frontend: JavaScript JSX (not TypeScript), functional components, Zustand for all shared state
-- Styling: Tailwind CSS 4, glassmorphic design, oklch gradients, dark theme
+- Styling: Tailwind CSS 4, token-based light/dark design system (see `index.css` tokens and `components/UI` primitives); line colours are the loudest element; blue accent
 - No comments unless the WHY is non-obvious

@@ -2,22 +2,100 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-    font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+    --bg: #f3f5f8;
+    --surface: #ffffff;
+    --surface-2: #f1f3f7;
+    --surface-3: #e8ecf2;
+    --ink: #0e1726;
+    --ink-2: #4a5568;
+    --ink-3: #8a94a6;
+    --hair: #e4e8ee;
+    --accent: #2f5bff;
+    --accent-ink: #ffffff;
+    --accent-soft: #eaf0ff;
+    --soon: #e8590c;
+    --ok: #12a150;
+    --hero: #0e1726;
+    --hero-ink: #ffffff;
+    --pop-sm: 0 1px 2px rgba(14, 23, 38, 0.06), 0 2px 8px rgba(14, 23, 38, 0.06);
+    --pop: 0 1px 2px rgba(14, 23, 38, 0.06), 0 10px 28px rgba(14, 23, 38, 0.12);
+}
+
+.dark {
+    --bg: #0a0f1c;
+    --surface: #131a2b;
+    --surface-2: #1a2236;
+    --surface-3: #222b42;
+    --ink: #eef2f8;
+    --ink-2: #aab3c5;
+    --ink-3: #6d778c;
+    --hair: #242d43;
+    --accent: #7391ff;
+    --accent-ink: #0a0f1c;
+    --accent-soft: #1c2648;
+    --soon: #ff8a4c;
+    --ok: #3dd68c;
+    --hero: #2a3bff;
+    --pop-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+@theme inline {
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-surface-3: var(--surface-3);
+    --color-ink: var(--ink);
+    --color-ink-2: var(--ink-2);
+    --color-ink-3: var(--ink-3);
+    --color-hair: var(--hair);
+    --color-accent: var(--accent);
+    --color-accent-ink: var(--accent-ink);
+    --color-accent-soft: var(--accent-soft);
+    --color-soon: var(--soon);
+    --color-ok: var(--ok);
+    --color-hero: var(--hero);
+    --color-hero-ink: var(--hero-ink);
+    --shadow-pop-sm: var(--pop-sm);
+    --shadow-pop: var(--pop);
+    --radius-badge: 8px;
+    --radius-control: 13px;
+    --radius-chip: 14px;
+    --radius-card: 18px;
+    --radius-panel: 22px;
+    --radius-sheet: 28px;
+}
+
+@utility tnum {
+    font-variant-numeric: tabular-nums;
+}
+
+@keyframes zr-blink {
+    50% {
+        opacity: 0.45;
+    }
+}
+
+@utility animate-soft-blink {
+    animation: zr-blink 1.6s ease-in-out infinite;
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+:root {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, system-ui, sans-serif;
+    font-size: 15px;
+    letter-spacing: -0.005em;
     line-height: 1.5;
     font-weight: 400;
 
     color-scheme: light dark;
-    color: rgba(255, 255, 255, 0.87);
 
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-
-    --zrbus-accent: oklch(65% 0.18 235);
-    --zrbus-panel-width: 380px;
-    --surface-overlay: rgba(0, 0, 0, 0.72);
-    --surface-glass: rgba(255, 255, 255, 0.08);
 }
 
 a {
@@ -31,6 +109,8 @@ a:hover {
 
 body {
     margin: 0;
+    background: var(--bg);
+    color: var(--ink);
     display: flex;
     place-items: center;
     min-width: 320px;
@@ -42,25 +122,27 @@ h1 {
     line-height: 1.1;
 }
 
-button {
-    border-radius: 8px;
-    border: 1px solid transparent;
-    padding: 0.6em 1.2em;
-    font-size: 1em;
-    font-weight: 500;
-    font-family: inherit;
-    /* background-color: #1a1a1a; */
-    cursor: pointer;
-    transition: border-color 0.25s;
+@layer base {
+    button {
+        border-radius: 8px;
+        border: 1px solid transparent;
+        padding: 0.6em 1.2em;
+        font-size: 1em;
+        font-weight: 500;
+        font-family: inherit;
+        /* background-color: #1a1a1a; */
+        cursor: pointer;
+        transition: border-color 0.25s;
 
-    @apply dark:bg-[#333333] bg-slate-100;
-}
-button:hover {
-    border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-    outline: 4px auto -webkit-focus-ring-color;
+        @apply dark:bg-[#333333] bg-slate-100;
+    }
+    button:hover {
+        border-color: #646cff;
+    }
+    button:focus,
+    button:focus-visible {
+        outline: 4px auto -webkit-focus-ring-color;
+    }
 }
 
 .button-look {

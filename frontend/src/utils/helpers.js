@@ -157,3 +157,12 @@ export const getNearbyStops = (allLinesLocations, currentLocation, limit = 10) =
         .sort((a, b) => a.distance - b.distance)
         .slice(0, limit);
 };
+
+export const luminance = (hex) => {
+    const clean = (hex || '').replace('#', '');
+    if (clean.length !== 6) return 0;
+    const [r, g, b] = [0, 2, 4]
+        .map((i) => parseInt(clean.slice(i, i + 2), 16) / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
