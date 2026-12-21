@@ -1,0 +1,100 @@
+const messages = {
+    'lang.menuTitle': { lat: 'Jezik', en: 'Language' },
+    'lang.label': { lat: 'Jezik', en: 'Language' },
+
+    'common.cancel': { lat: 'Otkaži', en: 'Cancel' },
+    'common.back': { lat: 'Nazad', en: 'Back' },
+    'common.clear': { lat: 'Obriši', en: 'Clear' },
+    'common.home': { lat: 'Početna', en: 'Home' },
+    'common.loading': { lat: 'Učitavanje...', en: 'Loading...' },
+    'common.searching': { lat: 'Tražim...', en: 'Searching...' },
+    'common.soon': { lat: 'Uskoro', en: 'Coming soon' },
+    'common.favourites': { lat: 'Omiljene', en: 'Favourites' },
+    'common.addFavourite': { lat: 'Dodaj u omiljene', en: 'Add to favourites' },
+    'common.removeFavourite': { lat: 'Ukloni iz omiljenih', en: 'Remove from favourites' },
+    'common.then': { lat: 'pa', en: 'then' },
+    'common.aboutUs': { lat: 'O nama', en: 'About' },
+
+    'time.now': { lat: 'sad', en: 'now' },
+    'time.min': { lat: '{n} min', en: '{n} min' },
+    'time.hour': { lat: '{n} h', cyr: '{n} ч', en: '{n} h' },
+    'time.hourMin': { lat: '{h} h {m} min', cyr: '{h} ч {m} мин', en: '{h} h {m} min' },
+    'time.noDepartures': { lat: 'nema polazaka', en: 'no departures' },
+    'time.walkMin': { lat: '{n} min pešice do stanice', en: '{n} min walk to the stop' },
+
+    'day.workday': { lat: 'Radni dan', en: 'Weekday' },
+    'day.saturday': { lat: 'Subota', en: 'Saturday' },
+    'day.sunday': { lat: 'Nedelja', en: 'Sunday' },
+    'day.everyday': { lat: 'Svaki dan', en: 'Every day' },
+
+    'tabs.stop': { lat: 'Stanica', en: 'Stop' },
+    'tabs.route': { lat: 'Ruta', en: 'Route' },
+
+    'settings.title': { lat: 'Podešavanja', en: 'Settings' },
+    'settings.dark': { lat: 'Tamna tema', en: 'Dark theme' },
+    'settings.light': { lat: 'Svetla tema', en: 'Light theme' },
+    'settings.view3d': { lat: '3D prikaz', en: '3D view' },
+    'settings.view2d': { lat: '2D prikaz', en: '2D view' },
+    'header.locate': { lat: 'Moja lokacija', en: 'My location' },
+
+    'home.title': { lat: 'Gradski prevoz Zrenjanin', en: 'Zrenjanin city transit' },
+    'home.openSearch': { lat: 'Otvori pretragu', en: 'Open search' },
+    'home.planRoute': { lat: 'Planiraj rutu A → B', en: 'Plan a route A → B' },
+    'home.searchPlaceholder': { lat: 'Pretraži stanicu / liniju', en: 'Search a stop / line' },
+    'home.nextBus': { lat: 'Sledeći autobus', en: 'Next bus' },
+    'home.intercity': { lat: 'Međugradski', en: 'Intercity' },
+    'home.nearbyStops': { lat: 'Stanice u blizini', en: 'Stops nearby' },
+
+    'search.label': { lat: 'Pretraži', en: 'Search' },
+    'search.close': { lat: 'Zatvori pretragu', en: 'Close search' },
+    'search.stops': { lat: 'Stanice', en: 'Stops' },
+    'search.lines': { lat: 'Linije', en: 'Lines' },
+    'search.noResults': { lat: 'Nema rezultata za „{q}"', en: 'No results for "{q}"' },
+    'search.recent': { lat: 'Nedavno', en: 'Recent' },
+    'search.hint': { lat: 'Pretraži stanice i linije', en: 'Search stops and lines' },
+
+    'trip.fromPlaceholder': { lat: 'Odakle...', en: 'From...' },
+    'trip.toPlaceholder': { lat: 'Dokle...', en: 'To...' },
+    'trip.myLocation': { lat: 'Moja lokacija', en: 'My location' },
+    'trip.swap': { lat: 'Zameni', en: 'Swap' },
+    'trip.search': { lat: 'Pretraži rutu', en: 'Search route' },
+    'trip.sameStop': { lat: 'Polazište i odredište su ista stanica.', en: 'Origin and destination are the same stop.' },
+    'trip.noRoute': { lat: 'Nema direktne linije između ovih stanica.', en: 'There is no direct line between these stops.' },
+    'trip.noService': { lat: 'Nema više polazaka za danas.', en: 'There are no more departures today.' },
+    'trip.fetchError': { lat: 'Greška pri učitavanju. Proverite konekciju.', en: 'Failed to load. Check your connection.' },
+    'trip.results': { lat: 'Rezultati', en: 'Results' },
+    'trip.ride': { lat: 'vožnja', en: 'ride' },
+    'trip.showOnMap': { lat: 'Prikaži na mapi', en: 'Show on map' },
+
+    'stop.noData': { lat: 'Nema podataka o polascima.', en: 'No departure data.' },
+    'stop.noDepartures': { lat: 'Nema polazaka', en: 'No departures' },
+    'stop.notifBlocked': {
+        lat: 'Obaveštenja su blokirana. Omogući ih u podešavanjima pregledača.',
+        en: 'Notifications are blocked. Enable them in your browser settings.',
+    },
+    'stop.remind': { lat: 'Podseti me', en: 'Remind me' },
+    'stop.cancelReminder': { lat: 'Otkaži podsetnik', en: 'Cancel reminder' },
+    'stop.fullTimetable': { lat: 'Ceo red vožnje za liniju {n} ›', en: 'Full timetable for line {n} ›' },
+    'stop.reminderTitle': { lat: 'Autobus {n}', en: 'Bus {n}' },
+    'stop.reminderBody': { lat: '→ {dest} polazi za {min} min', en: '→ {dest} departs in {min} min' },
+
+    'timetable.title': { lat: 'Redovi vožnje', en: 'Timetables' },
+    'timetable.pickLine': { lat: 'Izaberite liniju', en: 'Choose a line' },
+    'timetable.noStops': { lat: 'Nema podataka o stanicama.', en: 'No stop data.' },
+
+    'map.line': { lat: 'Linija', en: 'Line' },
+    'map.northUp': { lat: 'Sever gore, 2D prikaz', en: 'North up, 2D view' },
+
+    'about.heading': { lat: 'ZR-Bus', cyr: 'ЗР-Бус', en: 'ZR-Bus' },
+    'about.body': {
+        lat: 'Aplikacija za javni gradski prevoz u Zrenjaninu. Prikazuje linije i stanice na interaktivnoj mapi i omogućava pregled voznog reda.',
+        en: 'An app for public city transit in Zrenjanin. It shows lines and stops on an interactive map and lets you browse the timetable.',
+    },
+    'about.sources': { lat: 'Izvori podataka', en: 'Data sources' },
+    'about.sourcesBody': {
+        lat: 'Podaci o linijama i stanicama biće navedeni ovde.',
+        en: 'Data about lines and stops will be listed here.',
+    },
+};
+
+export default messages;

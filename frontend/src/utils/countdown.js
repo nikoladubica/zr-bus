@@ -16,14 +16,14 @@ export const nextDepartureMinutes = (departures, now = new Date()) => {
     return times.length > 0 ? times[0] - current : null;
 };
 
-// Human label: "sad", "4 min", "1 h 20 min", or the fallback string.
-export const countdownLabel = (minutesAway, cyrillic = false) => {
-    if (minutesAway === null) return cyrillic ? 'нема полазака' : 'nema polazaka';
-    if (minutesAway === 0) return 'sad';
-    if (minutesAway < 60) return `${minutesAway} min`;
+// Human label: "sad", "4 min", "1 h 20 min", or the no-departures text. `t` is the i18n translator.
+export const countdownLabel = (minutesAway, t) => {
+    if (minutesAway === null) return t('time.noDepartures');
+    if (minutesAway === 0) return t('time.now');
+    if (minutesAway < 60) return t('time.min', { n: minutesAway });
     const h = Math.floor(minutesAway / 60);
     const m = minutesAway % 60;
-    return m === 0 ? `${h} h` : `${h} h ${m} min`;
+    return m === 0 ? t('time.hour', { n: h }) : t('time.hourMin', { h, m });
 };
 
 // Returns the next N formatted times ("HH:mm") after the first upcoming departure.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 const STORAGE_KEY = 'zrbus_reminders';
-const LEAD_MIN = 5;
+export const LEAD_MIN = 5;
 
 const load = () => {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
@@ -42,7 +42,7 @@ export const useReminders = () => {
     return () => navigator.serviceWorker?.removeEventListener('controllerchange', register);
   }, []);
 
-  const schedule = useCallback(async ({ lineId, stopId, lineNumber, dest, depMins, isCyrillic }) => {
+  const schedule = useCallback(async ({ lineId, stopId, depMins, title, body }) => {
     if (Notification.permission === 'denied') { setPermDenied(true); return false; }
     if (Notification.permission !== 'granted') {
       const res = await Notification.requestPermission();
@@ -55,10 +55,6 @@ export const useReminders = () => {
     if (delayMins <= 0) return false;
 
     const tag = makeTag(lineId, stopId, depMins);
-    const title = isCyrillic ? `Аутобус ${lineNumber}` : `Autobus ${lineNumber}`;
-    const body = isCyrillic
-      ? `→ ${dest} полази за ${LEAD_MIN} мин`
-      : `→ ${dest} polazi za ${LEAD_MIN} min`;
     const fireAt = Date.now() + delayMins * 60_000;
 
     const stored = load();

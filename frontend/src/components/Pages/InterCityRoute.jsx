@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { useTheme } from '../../context/ThemeContext.jsx';
-import { useScript } from '../../context/ScriptContext.jsx';
+import useLanguage from '../../hooks/useLanguage';
 import { useSSGData } from '../../context/SSGDataContext.jsx';
 import Header from '../Elements/Header/Header';
 import PageHead from '../Elements/PageHead';
@@ -46,13 +46,6 @@ const CORRIDORS = {
     },
 };
 
-const DAY_LABELS = {
-    workday: 'Radni dan',
-    saturday: 'Subota',
-    sunday: 'Nedelja',
-    everyday: 'Svaki dan',
-};
-
 const todayDayType = () => {
     const d = new Date().getDay();
     if (d === 0) return 'sunday';
@@ -93,7 +86,8 @@ async function fetchCorridorData(apiUrl, from, to) {
     return { lines, stopsByLine, departuresByEntry };
 }
 
-const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, activeLineId, setActiveLineId, isCyrillic }) => {
+const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, activeLineId, setActiveLineId }) => {
+    const { t, name, local } = useLanguage();
     const activeLine = lines.find((l) => l.id === activeLineId) ?? lines[0];
     const stops = activeLine ? (stopsByLine[activeLine.id] ?? []) : [];
     const [activeTab, setActiveTab] = useState(todayDayType);
@@ -101,10 +95,8 @@ const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, 
     const availableTabs = useMemo(() => {
         const all = Object.values(departuresByEntry).flat();
         const types = new Set(all.map((d) => d?.day_type).filter(Boolean));
-        return ['workday', 'saturday', 'sunday', 'everyday'].filter((t) => types.has(t));
+        return ['workday', 'saturday', 'sunday', 'everyday'].filter((type) => types.has(type));
     }, [departuresByEntry]);
-
-    const stopName = (loc) => (isCyrillic ? loc?.cyr_name : loc?.lat_name) || loc?.lat_name || '';
 
     return (
         <div className="flex flex-col h-full">
@@ -112,15 +104,13 @@ const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, 
                 <Link
                     to="/"
                     className="button-look w-8 h-8 flex items-center justify-center rounded-xl dark:hover:bg-white/10 hover:bg-black/5 transition-colors dark:text-white/60! text-gray-500! shrink-0"
-                    aria-label={isCyrillic ? 'Почетна' : 'Početna'}
+                    aria-label={t('common.home')}
                 >
                     ←
                 </Link>
                 <div className="flex flex-col flex-1 min-w-0">
                     <p className="font-semibold text-sm dark:text-white text-gray-900 truncate">
-                        {isCyrillic
-                            ? (activeLine?.cyr_name ?? `${config.fromLabel} – ${config.toLabel}`)
-                            : (activeLine?.lat_name ?? `${config.fromLabel} – ${config.toLabel}`)}
+                        {activeLine ? name(activeLine) : local(`${config.fromLabel} – ${config.toLabel}`)}
                     </p>
                     {activeLine?.operator && (
                         <p className="text-xs dark:text-white/40 text-gray-500">{activeLine.operator}</p>
@@ -133,7 +123,7 @@ const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, 
                     <div className="flex items-center gap-1.5 flex-wrap">
                         {lines.map((dir) => {
                             const isDirActive = dir.id === activeLineId;
-                            const name = isCyrillic ? dir.cyr_name : dir.lat_name;
+                            const label = name(dir);
                             return (
                                 <button
                                     key={dir.id}
@@ -146,7 +136,7 @@ const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, 
                                     style={isDirActive ? { backgroundColor: lines[0].hex_color } : {}}
                                 >
                                     <span className="opacity-60">→</span>
-                                    {destLabel(name, dir.direction)}
+                                    {destLabel(label, dir.direction)}
                                 </button>
                             );
                         })}
@@ -165,7 +155,7 @@ const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, 
                                         : 'dark:text-white/40 text-gray-400 dark:hover:bg-white/5 hover:bg-black/5'
                                 }`}
                         >
-                            {DAY_LABELS[tab] ?? tab}
+                            {t(`day.${tab}`)}
                         </button>
                     ))}
                 </div>
@@ -173,7 +163,7 @@ const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, 
 
             {lines.length === 0 ? (
                 <p className="text-sm dark:text-white/40 text-gray-400 py-8 text-center">
-                    {isCyrillic ? 'Ускоро' : 'Uskoro'}
+                    {t('common.soon')}
                 </p>
             ) : (
                 <div className="flex flex-col gap-1">
@@ -192,7 +182,7 @@ const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, 
                                         {idx + 1}.
                                     </span>
                                     <span className="text-sm font-medium dark:text-white text-gray-900">
-                                        {stopName(entry.locations)}
+                                        {name(entry.locations)}
                                     </span>
                                 </div>
                                 {deps.length > 0 ? (
@@ -222,8 +212,6 @@ const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, 
 const InterCityRoute = ({ corridor }) => {
     const config = CORRIDORS[corridor];
     const { theme } = useTheme();
-    const { script } = useScript();
-    const isCyrillic = script === 'cyrillic';
     const ssgData = useSSGData();
 
     const [lines, setLines] = useState(() => ssgData?.lines ?? []);
@@ -315,7 +303,6 @@ const InterCityRoute = ({ corridor }) => {
                         departuresByEntry={departuresByEntry}
                         activeLineId={activeLineId}
                         setActiveLineId={setActiveLineId}
-                        isCyrillic={isCyrillic}
                     />
                 </BottomSheet>
 

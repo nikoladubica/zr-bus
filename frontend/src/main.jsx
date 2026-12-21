@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router';
 import { HelmetProvider } from 'react-helmet-async';
 
 import { ThemeProvider } from './context/ThemeContext.jsx';
-import { ScriptProvider } from './context/ScriptContext.jsx';
+import LanguageProvider from './context/LanguageContext.jsx';
 import './index.css';
 import App from './App.jsx';
 
@@ -18,9 +18,9 @@ const app = (
         <HelmetProvider>
             <BrowserRouter>
                 <ThemeProvider>
-                    <ScriptProvider>
+                    <LanguageProvider>
                         <App />
-                    </ScriptProvider>
+                    </LanguageProvider>
                 </ThemeProvider>
             </BrowserRouter>
         </HelmetProvider>

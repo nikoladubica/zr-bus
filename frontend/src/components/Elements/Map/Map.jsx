@@ -7,13 +7,13 @@ import { getHomeStyle, maplibregl, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED, TILES_
 import { getClosestStation } from '../../../utils/helpers';
 import { position } from '../../../utils/enums';
 import useStore from '../../../store/client/useStore';
-import { useScript } from '../../../context/ScriptContext.jsx';
+import useLanguage from '../../../hooks/useLanguage';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 
 const STOPS_LAYER_ID = 'stops';
 
 const Map = () => {
-    const { script } = useScript();
+    const { t } = useLanguage();
     const { theme } = useTheme();
     const data = useStore((state) => state.data);
     const line = useStore((state) => state.line);
@@ -34,7 +34,6 @@ const Map = () => {
     const mapRef = useRef(null);
     const [cursor, setCursor] = useState('');
     const lineColor = line?.hex_color || '#404040';
-    const isCyrillic = script === 'cyrillic';
     const hasCenter = mapCenter?.lat != null && mapCenter?.lng != null;
 
     useEffect(() => {
@@ -136,7 +135,7 @@ const Map = () => {
                 <div className="flex flex-col items-center gap-3">
                     <div className="w-8 h-8 rounded-full border-2 dark:border-white/20 border-black/20 border-t-transparent animate-spin" />
                     <span className="text-sm dark:text-white/50 text-gray-500">
-                        {isCyrillic ? 'Учитавање...' : 'Učitavanje...'}
+                        {t('common.loading')}
                     </span>
                 </div>
             </div>

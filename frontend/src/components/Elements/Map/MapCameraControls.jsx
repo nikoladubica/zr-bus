@@ -3,14 +3,14 @@ import { useMap } from 'react-map-gl/maplibre';
 
 import { ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED } from './mapStyles';
 import useStore from '../../../store/client/useStore';
-import { useScript } from '../../../context/ScriptContext.jsx';
+import useLanguage from '../../../hooks/useLanguage';
 
 const PITCH_3D = 55;
 const MIN_3D_PITCH = 5;
 
 const MapCameraControls = () => {
     const { current: mapRef } = useMap();
-    const { script } = useScript();
+    const { t } = useLanguage();
     const is3d = useStore((state) => state.mapIs3d);
     const setMapIs3d = useStore((state) => state.setMapIs3d);
     const needleRef = useRef(null);
@@ -81,7 +81,7 @@ const MapCameraControls = () => {
         };
     }, [mapRef]);
 
-    const label = script === 'cyrillic' ? 'Север горе, 2D приказ' : 'Sever gore, 2D prikaz';
+    const label = t('map.northUp');
 
     return (
         <button

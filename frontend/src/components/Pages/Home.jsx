@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, lazy, Suspense } from 'react';
 import { useTheme } from '../../context/ThemeContext.jsx';
-import { useScript } from '../../context/ScriptContext.jsx';
+import useLanguage from '../../hooks/useLanguage';
 import useStore from '../../store/client/useStore';
 
 import Header from '../Elements/Header/Header';
@@ -50,7 +50,7 @@ const HOME_JSON_LD = {
 
 const Home = () => {
     const { theme } = useTheme();
-    const { script } = useScript();
+    const { t } = useLanguage();
     const sheetSnap = useStore((state) => state.sheetSnap);
     const snapSheetTo = useStore((state) => state.snapSheetTo);
 
@@ -89,7 +89,7 @@ const Home = () => {
                     <h1 className="sr-only">ZR Bus - Interaktivna mapa gradskih autobuskih linija u Zrenjaninu</h1>
                     <p className="absolute top-2 left-1/2 -translate-x-1/2 z-[900] pointer-events-none hidden md:block">
                         <span className="px-3 py-1 rounded-full text-xs font-semibold tracking-wide backdrop-blur-xl dark:bg-white/10 bg-black/5 dark:border-white/15 border-black/10 border dark:text-white/70 text-gray-600 shadow">
-                            ZR Bus — {script === 'cyrillic' ? 'Градски превоз Зрењанин' : 'Gradski prevoz Zrenjanin'}
+                            ZR Bus — {t('home.title')}
                         </span>
                     </p>
                     <ClientOnly fallback={<MapFallback />}>

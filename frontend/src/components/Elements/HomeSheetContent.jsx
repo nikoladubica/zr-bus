@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
 import useStore from '../../store/client/useStore';
-import { useScript } from '../../context/ScriptContext.jsx';
+import useLanguage from '../../hooks/useLanguage';
 import StopDetailView from './StopDetailView';
 import SearchView from './SearchView';
 import TripPlannerView from './TripPlannerView';
@@ -10,15 +10,14 @@ import { nextDepartureMinutes, countdownLabel, followingTimes } from '../../util
 import MapLineSwitcher from './Map/MapLineSwitcher';
 
 const INTERCITY_CORRIDORS = [
-    { slug: 'novi-sad-zrenjanin', lat: 'Novi Sad – Zrenjanin', cyr: 'Нови Сад – Зрењанин', operator: 'Gea Tours', color: '#1A73E8' },
-    { slug: 'zrenjanin-novi-sad', lat: 'Zrenjanin – Novi Sad', cyr: 'Зрењанин – Нови Сад', operator: 'Gea Tours', color: '#1A73E8' },
-    { slug: 'beograd-zrenjanin', lat: 'Beograd – Zrenjanin', cyr: 'Београд – Зрењанин', operator: null, color: '#34A853' },
-    { slug: 'kikinda-zrenjanin', lat: 'Kikinda – Zrenjanin', cyr: 'Кикинда – Зрењанин', operator: null, color: '#EA4335' },
+    { slug: 'novi-sad-zrenjanin', lat: 'Novi Sad – Zrenjanin', operator: 'Gea Tours', color: '#1A73E8' },
+    { slug: 'zrenjanin-novi-sad', lat: 'Zrenjanin – Novi Sad', operator: 'Gea Tours', color: '#1A73E8' },
+    { slug: 'beograd-zrenjanin', lat: 'Beograd – Zrenjanin', operator: null, color: '#34A853' },
+    { slug: 'kikinda-zrenjanin', lat: 'Kikinda – Zrenjanin', operator: null, color: '#EA4335' },
 ];
 
 const HomeSheetContent = () => {
-    const { script } = useScript();
-    const isCyrillic = script === 'cyrillic';
+    const { t, name, local, fmtDistance } = useLanguage();
 
     const isSearchOpen = useStore((s) => s.isSearchOpen);
     const openSearch = useStore((s) => s.openSearch);
@@ -69,10 +68,6 @@ const HomeSheetContent = () => {
         return favourites.map((id) => byLocation[id]).filter(Boolean);
     }, [favourites, allLinesLocations]);
 
-    const formatDist = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
-
-    const stopName = (loc) => (isCyrillic ? loc?.cyr_name : loc?.lat_name) || loc?.lat_name || '';
-
     const linesForEntries = (entries) => {
         const seen = new Set();
         return entries
@@ -108,7 +103,7 @@ const HomeSheetContent = () => {
                                     : 'dark:text-white/40 text-gray-400 dark:hover:text-white/60 hover:text-gray-600'
                             }`}
                     >
-                        {isCyrillic ? 'Станица' : 'Stanica'}
+                        {t('tabs.stop')}
                     </button>
                     <button
                         onClick={() => openSearch('ruta')}
@@ -118,19 +113,19 @@ const HomeSheetContent = () => {
                                     : 'dark:text-white/40 text-gray-400 dark:hover:text-white/60 hover:text-gray-600'
                             }`}
                     >
-                        {isCyrillic ? 'Рута' : 'Ruta'}
+                        {t('tabs.route')}
                     </button>
                 </div>
                 <button
                     onClick={() => openSearch(searchMode)}
                     className="flex items-center gap-3 w-full px-4 py-3 dark:hover:bg-white/8 hover:bg-black/8 transition-colors text-left rounded-none! rounded-b-2xl!"
-                    aria-label={isCyrillic ? 'Отвори претрагу' : 'Otvori pretragu'}
+                    aria-label={t('home.openSearch')}
                 >
                     <span className="text-base dark:text-white/30 text-gray-400">⌕</span>
                     <span className="text-sm dark:text-white/40 text-gray-400 flex-1">
                         {searchMode === 'ruta'
-                            ? (isCyrillic ? 'Планирај руту А → Б' : 'Planiraj rutu A → B')
-                            : (isCyrillic ? 'Претражи станицу / линију' : 'Pretraži stanicu / liniju')}
+                            ? (t('home.planRoute'))
+                            : (t('home.searchPlaceholder'))}
                     </span>
                 </button>
             </div>
@@ -139,7 +134,7 @@ const HomeSheetContent = () => {
             {closestStopInfo && (
                 <div className="flex flex-col gap-1.5">
                     <p className="text-xs font-medium uppercase tracking-wide dark:text-white/40 text-gray-400 text-left">
-                        {isCyrillic ? 'Следећи аутобус' : 'Sledeći autobus'}
+                        {t('home.nextBus')}
                     </p>
                     <div
                         onClick={() => fetchStopDepartures(closestStopInfo.locationId)}
@@ -148,16 +143,16 @@ const HomeSheetContent = () => {
                         <div className="flex items-start justify-between gap-2">
                             <div>
                                 <p className="font-semibold text-sm dark:text-white text-gray-900 leading-snug">
-                                    {stopName(closestStopInfo.location)}
+                                    {name(closestStopInfo.location)}
                                 </p>
                                 <p className="text-xs dark:text-white/40 text-gray-500 mt-0.5 text-left">
-                                    {formatDist(closestStopInfo.distance)}
+                                    {fmtDistance(closestStopInfo.distance)}
                                 </p>
                             </div>
                             <button
                                 onClick={(e) => { e.stopPropagation(); toggleFavourite(closestStopInfo.locationId); }}
                                 className="text-lg leading-none mt-0.5 shrink-0 transition-colors"
-                                aria-label={isClosestFav ? 'Ukloni iz omiljenih' : 'Dodaj u omiljene'}
+                                aria-label={isClosestFav ? t('common.removeFavourite') : t('common.addFavourite')}
                             >
                                 <span className={isClosestFav ? 'text-yellow-400' : 'dark:text-white/20 text-gray-300'}>
                                     ★
@@ -169,16 +164,16 @@ const HomeSheetContent = () => {
                             <div className="flex items-baseline gap-2 flex-wrap">
                                 <span className="text-base font-bold dark:text-white text-gray-900">
                                     {nextMinutes !== null ? (
-                                        <>▶ {countdownLabel(nextMinutes, isCyrillic)}</>
+                                        <>▶ {countdownLabel(nextMinutes, t)}</>
                                     ) : (
                                         <span className="text-sm font-normal dark:text-white/40 text-gray-400">
-                                            {isCyrillic ? 'нема полазака' : 'nema polazaka'}
+                                            {t('time.noDepartures')}
                                         </span>
                                     )}
                                 </span>
                                 {following.length > 0 && nextMinutes !== null && (
                                     <span className="text-xs dark:text-white/40 text-gray-400">
-                                        {isCyrillic ? 'па' : 'pa'} {following.join(' · ')}
+                                        {t('common.then')} {following.join(' · ')}
                                     </span>
                                 )}
                             </div>
@@ -193,7 +188,7 @@ const HomeSheetContent = () => {
             {/* ── MEĐUGRADSKI ── */}
             <div className="flex flex-col gap-1.5">
                 <p className="text-xs font-medium uppercase tracking-wide dark:text-white/40 text-gray-400 text-left">
-                    {isCyrillic ? 'Мeђугрaдски' : 'Međugradski'}
+                    {t('home.intercity')}
                 </p>
                 <div className="flex flex-col gap-1">
                     {INTERCITY_CORRIDORS.map((c) => (
@@ -209,7 +204,7 @@ const HomeSheetContent = () => {
                                 />
                                 <div className="flex flex-col">
                                     <span className="text-sm dark:text-white text-gray-900">
-                                        {isCyrillic ? c.cyr : c.lat}
+                                        {local(c.lat)}
                                     </span>
                                     {c.operator && (
                                         <span className="text-xs dark:text-white/40 text-gray-400">
@@ -228,7 +223,7 @@ const HomeSheetContent = () => {
             {nearbyStops.length > 0 && (
                 <div className="flex flex-col gap-1.5">
                     <p className="text-xs font-medium uppercase tracking-wide dark:text-white/40 text-gray-400 text-left">
-                        {isCyrillic ? 'Станице у близини' : 'Stanice u blizini'}
+                        {t('home.nearbyStops')}
                     </p>
                     <div className="flex flex-col gap-1">
                         {nearbyStops.map((stop) => (
@@ -240,7 +235,7 @@ const HomeSheetContent = () => {
                                 <button
                                     onClick={(e) => { e.stopPropagation(); toggleFavourite(stop.locationId); }}
                                     className="text-base leading-none shrink-0 transition-colors"
-                                    aria-label={favourites.includes(stop.locationId) ? 'Ukloni iz omiljenih' : 'Dodaj u omiljene'}
+                                    aria-label={favourites.includes(stop.locationId) ? t('common.removeFavourite') : t('common.addFavourite')}
                                 >
                                     <span className={favourites.includes(stop.locationId) ? 'text-yellow-400' : 'dark:text-white/20 text-gray-300'}>
                                         ★
@@ -248,7 +243,7 @@ const HomeSheetContent = () => {
                                 </button>
                                 <div className="flex flex-col items-start justify-start w-full">
                                     <span className="text-sm dark:text-white text-gray-900 truncate flex-1 text-left">
-                                        {stopName(stop.location)}
+                                        {name(stop.location)}
                                     </span>
                                     <div className="flex items-center gap-2">
                                         {linesForEntries(stop.entries).map((l) => (
@@ -264,7 +259,7 @@ const HomeSheetContent = () => {
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
                                     <span className="text-xs dark:text-white/40 text-gray-400">
-                                        {formatDist(stop.distance)}
+                                        {fmtDistance(stop.distance)}
                                     </span>
                                 </div>
                             </div>
@@ -277,7 +272,7 @@ const HomeSheetContent = () => {
             {favouriteStops.length > 0 && (
                 <div className="flex flex-col gap-1.5">
                     <p className="text-xs font-medium uppercase tracking-wide dark:text-white/40 text-gray-400 text-left">
-                        {isCyrillic ? 'Омиљене' : 'Omiljene'}
+                        {t('common.favourites')}
                     </p>
                     <div className="flex flex-col gap-1">
                         {favouriteStops.map((stop) => {
@@ -297,11 +292,11 @@ const HomeSheetContent = () => {
                                             />
                                         ))}
                                         <span className="text-sm dark:text-white text-gray-900 truncate">
-                                            {stopName(stop.location)}
+                                            {name(stop.location)}
                                         </span>
                                     </div>
                                     <span className="text-xs font-medium shrink-0 dark:text-white/60 text-gray-500">
-                                        {deps.length > 0 ? countdownLabel(mins, isCyrillic) : '—'}
+                                        {deps.length > 0 ? countdownLabel(mins, t) : '—'}
                                     </span>
                                 </div>
                             );

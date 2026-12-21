@@ -1,14 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { NavLink } from 'react-router';
 import useStore from '../../store/client/useStore';
-import { useScript } from '../../context/ScriptContext.jsx';
+import useLanguage from '../../hooks/useLanguage';
 import { nextDepartureMinutes, countdownLabel } from '../../utils/countdown';
-import { useReminders } from '../../hooks/useReminders';
-
-const DAY_LABELS = {
-    latin:    { workday: 'Radni dan', saturday: 'Subota',  sunday: 'Nedelja' },
-    cyrillic: { workday: 'Радни дан', saturday: 'Субота',  sunday: 'Недеља'  },
-};
+import { useReminders, LEAD_MIN } from '../../hooks/useReminders';
 
 const todayDayType = () => {
     const d = new Date().getDay(); // 0=Sun,6=Sat
@@ -26,8 +21,7 @@ const destLabel = (name, direction) => {
 };
 
 const StopDetailView = () => {
-    const { script } = useScript();
-    const isCyrillic = script === 'cyrillic';
+    const { t, name } = useLanguage();
 
     const selectedStopId = useStore((s) => s.selectedStopId);
     const activeLine = useStore((s) => s.activeLine);
@@ -83,15 +77,13 @@ const StopDetailView = () => {
         const hasDayType = all.some((d) => d.day_type);
         if (!hasDayType) return null; // null = degrade to showing all without tabs
         const types = new Set(all.map((d) => d.day_type));
-        return ['workday', 'saturday', 'sunday'].filter((t) => types.has(t));
+        return ['workday', 'saturday', 'sunday'].filter((type) => types.has(type));
     }, [lineGroups]);
 
     const { schedule, cancel, isScheduled, permDenied } = useReminders();
 
     const isFav = favourites.includes(selectedStopId);
-    const stopName = stopLocation
-        ? (isCyrillic ? stopLocation.cyr_name : stopLocation.lat_name) || stopLocation.lat_name
-        : '';
+    const stopName = name(stopLocation);
 
     return (
         <div className="flex flex-col h-full">
@@ -100,7 +92,7 @@ const StopDetailView = () => {
                 <button
                     onClick={clearSelectedStop}
                     className="w-8 h-8 flex items-center justify-center rounded-xl dark:hover:bg-white/10 hover:bg-black/5 transition-colors dark:text-white/60 text-gray-500 shrink-0"
-                    aria-label="Nazad"
+                    aria-label={t('common.back')}
                 >
                     ←
                 </button>
@@ -110,7 +102,7 @@ const StopDetailView = () => {
                 <button
                     onClick={() => toggleFavourite(selectedStopId)}
                     className="text-lg leading-none shrink-0 transition-colors"
-                    aria-label={isFav ? 'Ukloni iz omiljenih' : 'Dodaj u omiljene'}
+                    aria-label={isFav ? t('common.removeFavourite') : t('common.addFavourite')}
                 >
                     <span className={isFav ? 'text-yellow-400' : 'dark:text-white/20 text-gray-300'}>★</span>
                 </button>
@@ -118,9 +110,7 @@ const StopDetailView = () => {
 
             {permDenied && (
                 <p className="text-xs text-amber-500/80 px-4 py-2 shrink-0">
-                    {isCyrillic
-                        ? 'Обавештења су блокирана. Омогући их у подешавањима прегледача.'
-                        : 'Obaveštenja su blokirana. Omogući ih u podešavanjima pregledača.'}
+                    {t('stop.notifBlocked')}
                 </p>
             )}
 
@@ -137,7 +127,7 @@ const StopDetailView = () => {
                                         : 'dark:text-white/40 text-gray-400 dark:hover:bg-white/5 hover:bg-black/5'
                                 }`}
                         >
-                            {DAY_LABELS[script]?.[tab] ?? DAY_LABELS.latin[tab]}
+                            {t(`day.${tab}`)}
                         </button>
                     ))}
                 </div>
@@ -147,7 +137,7 @@ const StopDetailView = () => {
             <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-8 pt-3 flex flex-col gap-8">
                 {lineGroups.length === 0 && (
                     <p className="text-sm dark:text-white/40 text-gray-400 py-6 text-center">
-                        {isCyrillic ? 'Нема података о поласцима.' : 'Nema podataka o polascima.'}
+                        {t('stop.noData')}
                     </p>
                 )}
 
@@ -177,7 +167,7 @@ const StopDetailView = () => {
                     const nextDep = upcoming[0] ?? null;
                     const nextMins = nextDep ? nextDep.mins - currentMins : null;
                     const followingDeps = upcoming.slice(1);
-                    const lineName = isCyrillic ? line.cyr_name : line.lat_name;
+                    const lineName = name(line);
                     const dest = destLabel(lineName, line.direction);
 
                     return (
@@ -199,14 +189,14 @@ const StopDetailView = () => {
                             {nextDep ? (
                                 <div className="rounded-xl dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 border px-3 py-2.5 flex items-baseline gap-2 flex-wrap">
                                     <span className="font-bold dark:text-white text-gray-900">
-                                        ▶ {countdownLabel(nextMins, isCyrillic)}
+                                        ▶ {countdownLabel(nextMins, t)}
                                     </span>
                                     <span className="text-xs font-medium dark:text-white/50 text-gray-500">
                                         {nextDep.fmt}
                                     </span>
                                     {followingDeps.length > 0 && (
                                         <span className="text-xs dark:text-white/30 text-gray-400">
-                                            {isCyrillic ? 'па' : 'pa'}{' '}
+                                            {t('common.then')}{' '}
                                             {followingDeps.slice(0, 4).map((d) => d.fmt).join(' · ')}
                                             {followingDeps.length > 4 && ' …'}
                                         </span>
@@ -222,10 +212,10 @@ const StopDetailView = () => {
                                                         schedule({
                                                             lineId: line.id,
                                                             stopId: selectedStopId,
-                                                            lineNumber: line.number,
                                                             dest,
                                                             depMins: nextDep.mins,
-                                                            isCyrillic,
+                                                            title: t('stop.reminderTitle', { n: line.number }),
+                                                            body: t('stop.reminderBody', { dest, min: LEAD_MIN }),
                                                         });
                                                     }
                                                 }}
@@ -236,8 +226,8 @@ const StopDetailView = () => {
                                                     }`}
                                             >
                                                 {scheduled
-                                                    ? (isCyrillic ? 'Откажи подсетник' : 'Otkaži podsetnik')
-                                                    : (isCyrillic ? 'Подсети ме' : 'Podseti me')}
+                                                    ? (t('stop.cancelReminder'))
+                                                    : (t('stop.remind'))}
                                             </button>
                                         );
                                     })()}
@@ -245,7 +235,7 @@ const StopDetailView = () => {
                             ) : (
                                 <div className="rounded-xl dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 border px-3 py-2 text-xs dark:text-white/30 text-gray-400">
                                     <span className="dark:text-white/30 text-gray-400">
-                                        {isCyrillic ? 'Нема полазака' : 'Nema polazaka'}
+                                        {t('stop.noDepartures')}
                                     </span>
                                 </div>
                             )}
@@ -278,9 +268,7 @@ const StopDetailView = () => {
                                 to={`/red-voznje/${line.id}`}
                                 className="text-xs dark:text-white/40 text-gray-400 dark:hover:text-white/70 hover:text-gray-700 transition-colors self-start text-left"
                             >
-                                {isCyrillic
-                                    ? `Цео ред вожње за линију ${line.number} ›`
-                                    : `Ceo red vožnje za liniju ${line.number} ›`}
+                                {t('stop.fullTimetable', { n: line.number })}
                             </NavLink>
                         </div>
                     );

@@ -3,16 +3,11 @@ import { useParams, NavLink } from 'react-router';
 
 import Header from '../Elements/Header/Header';
 import PageHead from '../Elements/PageHead';
-import { useScript } from '../../context/ScriptContext.jsx';
+import useLanguage from '../../hooks/useLanguage';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useSSGData } from '../../context/SSGDataContext.jsx';
 import useStore from '../../store/client/useStore';
 import { LINES_LOCATIONS, LINES_LOCATIONS_DEPARTURES } from '../../utils/api';
-
-const DAY_LABELS = {
-    latin: { workday: 'Radni dan', saturday: 'Subota', sunday: 'Nedelja' },
-    cyrillic: { workday: 'Радни дан', saturday: 'Субота', sunday: 'Недеља' },
-};
 
 const todayDayType = () => {
     const d = new Date().getDay();
@@ -85,9 +80,8 @@ const buildLineJsonLd = (line, stops, siteUrl) => [
 
 const Timetable = () => {
     const { lineId } = useParams();
-    const { script } = useScript();
     const { theme } = useTheme();
-    const isCyrillic = script === 'cyrillic';
+    const { t, name } = useLanguage();
     const ssgData = useSSGData();
 
     const data = useStore((s) => s.data);
@@ -188,11 +182,8 @@ const Timetable = () => {
         const hasDayType = all.some((d) => d.day_type);
         if (!hasDayType) return null;
         const types = new Set(all.map((d) => d.day_type));
-        return ['workday', 'saturday', 'sunday'].filter((t) => types.has(t));
+        return ['workday', 'saturday', 'sunday'].filter((type) => types.has(type));
     }, [departures]);
-
-    const stopName = (loc) =>
-        (isCyrillic ? loc?.cyr_name : loc?.lat_name) || loc?.lat_name || '';
 
     const formatTime = (t) => t?.slice(0, 5) ?? '';
 
@@ -251,19 +242,17 @@ const Timetable = () => {
                             to="/"
                             className="self-start text-sm dark:text-white/50 text-gray-500 dark:hover:text-white/80 hover:text-gray-800 transition-colors"
                         >
-                            ← {isCyrillic ? 'Почетна' : 'Početna'}
+                            ← {t('common.home')}
                         </NavLink>
 
                         <h1 className="text-xl font-bold dark:text-white text-gray-900 text-left">
-                            {isCyrillic ? 'Редови вожње' : 'Redovi vožnje'}
+                            {t('timetable.title')}
                         </h1>
 
                         {data.length > 0 && (
                             <div className="flex flex-col gap-2">
                                 <p className="text-xs font-medium text-left uppercase tracking-wide dark:text-white/40 text-gray-400">
-                                    {isCyrillic
-                                        ? 'Изаберите линију'
-                                        : 'Izaberite liniju'}
+                                    {t('timetable.pickLine')}
                                 </p>
                                 <div className="flex items-center gap-1.5 overflow-x-auto md:overflow-x-visible md:flex-wrap pb-0.5 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
                                     {data.map((group) => {
@@ -303,9 +292,7 @@ const Timetable = () => {
                                         {activeGroup.map((dir) => {
                                             const isDirActive =
                                                 dir.line_id === selectedLineId;
-                                            const name = isCyrillic
-                                                ? dir.cyr_name
-                                                : dir.lat_name;
+                                            const label = name(dir);
                                             return (
                                                 <button
                                                     key={dir.line_id}
@@ -326,7 +313,7 @@ const Timetable = () => {
                                                     <span className="opacity-60">
                                                         →
                                                     </span>
-                                                    {destLabel(name, dir.direction)}
+                                                    {destLabel(label, dir.direction)}
                                                 </button>
                                             );
                                         })}
@@ -351,8 +338,7 @@ const Timetable = () => {
                                                         : 'dark:text-white/40 text-gray-400 dark:hover:bg-white/5 hover:bg-black/5'
                                                 }`}
                                         >
-                                            {DAY_LABELS[script]?.[tab] ??
-                                                DAY_LABELS.latin[tab]}
+                                            {t(`day.${tab}`)}
                                         </button>
                                     ))}
                                 </div>
@@ -360,7 +346,7 @@ const Timetable = () => {
 
                             {isLoading && (
                                 <p className="text-sm dark:text-white/40 text-gray-400 py-8 text-center">
-                                    {isCyrillic ? 'Учитавање...' : 'Učitavanje...'}
+                                    {t('common.loading')}
                                 </p>
                             )}
 
@@ -378,17 +364,17 @@ const Timetable = () => {
                                                         {idx + 1}.
                                                     </span>
                                                     <span className="text-sm font-medium dark:text-white text-gray-900">
-                                                        {stopName(stop.locations)}
+                                                        {name(stop.locations)}
                                                     </span>
                                                 </div>
                                                 {times.length > 0 ? (
                                                     <div className="flex flex-wrap gap-1 pl-7">
-                                                        {times.map((t, i) => (
+                                                        {times.map((time, i) => (
                                                             <span
-                                                                key={`${t}-${i}`}
+                                                                key={`${time}-${i}`}
                                                                 className="text-xs px-2 py-0.5 rounded-md dark:bg-white/8 bg-black/5 dark:border-white/10 border-black/10 border dark:text-white/70 text-gray-600 font-mono"
                                                             >
-                                                                {t}
+                                                                {time}
                                                             </span>
                                                         ))}
                                                     </div>
@@ -405,9 +391,7 @@ const Timetable = () => {
 
                             {!isLoading && selectedLineId && stops.length === 0 && (
                                 <p className="text-sm dark:text-white/40 text-gray-400 py-8 text-center">
-                                    {isCyrillic
-                                        ? 'Нема података о станицама.'
-                                        : 'Nema podataka o stanicama.'}
+                                    {t('timetable.noStops')}
                                 </p>
                             )}
                         </div>

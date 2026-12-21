@@ -4,12 +4,12 @@ import Card from '../UI/Card';
 import Header from '../Elements/Header/Header';
 import Footer from '../Elements/Footer/Footer';
 import PageHead from '../Elements/PageHead';
-import { useScript } from '../../context/ScriptContext.jsx';
+import useLanguage from '../../hooks/useLanguage';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import useStore from '../../store/client/useStore';
 
 const About = () => {
-    const { script } = useScript();
+    const { t, name } = useLanguage();
     const { theme } = useTheme();
     const data = useStore((state) => state.data);
     const fetchLines = useStore((state) => state.fetchLines);
@@ -50,18 +50,16 @@ const About = () => {
             <div className="flex-1 p-8 flex flex-col gap-6">
                 <Card>
                     <h2 className="text-lg font-semibold dark:text-white text-gray-900 mb-2">
-                        {script === 'cyrillic' ? 'ЗР-Бус' : 'ZR-Bus'}
+                        {t('about.heading')}
                     </h2>
                     <p className="text-sm dark:text-white/70 text-gray-600">
-                        {script === 'cyrillic'
-                            ? 'Апликација за јавни градски превоз у Зрењанину. Приказује линије и станице на интерактивној мапи и омогућава преглед возног реда.'
-                            : 'Aplikacija za javni gradski prevoz u Zrenjaninu. Prikazuje linije i stanice na interaktivnoj mapi i omogućava pregled voznog reda.'}
+                        {t('about.body')}
                     </p>
                 </Card>
 
                 <Card>
                     <h2 className="text-lg font-semibold dark:text-white text-gray-900 mb-2">
-                        {script === 'cyrillic' ? 'Линије' : 'Linije'}
+                        {t('search.lines')}
                     </h2>
                     <div className="flex flex-wrap gap-2">
                         {lines.map((line) => (
@@ -77,7 +75,7 @@ const About = () => {
                                     {line?.number}
                                 </span>
                                 <span className="dark:text-white/70 text-gray-600">
-                                    {script === 'cyrillic' ? line?.cyr_name : line?.lat_name}
+                                    {name(line)}
                                 </span>
                             </div>
                         ))}
@@ -86,12 +84,10 @@ const About = () => {
 
                 <Card>
                     <h2 className="text-lg font-semibold dark:text-white text-gray-900 mb-2">
-                        {script === 'cyrillic' ? 'Извори података' : 'Izvori podataka'}
+                        {t('about.sources')}
                     </h2>
                     <p className="text-sm dark:text-white/70 text-gray-600">
-                        {script === 'cyrillic'
-                            ? 'Подаци о линијама и станицама биће наведени овде.'
-                            : 'Podaci o linijama i stanicama biće navedeni ovde.'}
+                        {t('about.sourcesBody')}
                     </p>
                 </Card>
             </div>

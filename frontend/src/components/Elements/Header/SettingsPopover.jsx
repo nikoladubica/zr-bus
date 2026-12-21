@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useTheme } from '../../../context/ThemeContext.jsx';
-import { useScript } from '../../../context/ScriptContext.jsx';
+import useLanguage from '../../../hooks/useLanguage';
 import useStore from '../../../store/client/useStore';
 
 const SettingsPopover = ({ onClose }) => {
     const { theme, toggleTheme } = useTheme();
-    const { script, toggleScript } = useScript();
+    const { t } = useLanguage();
     const is3d = useStore((state) => state.mapIs3d);
     const setMapIs3d = useStore((state) => state.setMapIs3d);
     const ref = useRef(null);
@@ -25,7 +25,7 @@ const SettingsPopover = ({ onClose }) => {
         >
             <div className="flex items-center justify-between px-3 py-2">
                 <span className="text-sm dark:text-white text-gray-800">
-                    {theme === 'dark' ? 'Tamna tema' : 'Svetla tema'}
+                    {theme === 'dark' ? t('settings.dark') : t('settings.light')}
                 </span>
                 <button
                     className="w-9 h-9 flex items-center justify-center rounded-xl dark:hover:bg-white/10 hover:bg-black/5 transition-colors dark:text-white text-gray-800"
@@ -39,23 +39,7 @@ const SettingsPopover = ({ onClose }) => {
 
             <div className="flex items-center justify-between px-3 py-2">
                 <span className="text-sm dark:text-white text-gray-800">
-                    {script === 'latin' ? 'Latinica' : 'Ćirilica'}
-                </span>
-                <button
-                    className="h-9 px-2.5 flex items-center justify-center rounded-xl dark:hover:bg-white/10 hover:bg-black/5 transition-colors dark:text-white text-gray-800 text-sm font-medium"
-                    onClick={toggleScript}
-                >
-                    {script === 'latin' ? 'Ћир' : 'Lat'}
-                </button>
-            </div>
-
-            <div className="border-t dark:border-white/10 border-black/10" />
-
-            <div className="border-t dark:border-white/10 border-black/10" />
-
-            <div className="flex items-center justify-between px-3 py-2">
-                <span className="text-sm dark:text-white text-gray-800">
-                    {is3d ? '3D prikaz' : '2D prikaz'}
+                    {is3d ? t('settings.view3d') : t('settings.view2d')}
                 </span>
                 <button
                     className="h-9 px-2.5 flex items-center justify-center rounded-xl dark:hover:bg-white/10 hover:bg-black/5 transition-colors dark:text-white text-gray-800 text-sm font-medium"

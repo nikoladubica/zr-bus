@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import useStore from '../../../store/client/useStore';
-import { useScript } from '../../../context/ScriptContext.jsx';
+import useLanguage from '../../../hooks/useLanguage';
 
 // Parses "Bagljaš – Centar": direction A → last segment, direction B → first segment
 const destLabel = (name, direction) => {
@@ -14,7 +14,7 @@ const MapLineSwitcher = () => {
     const data = useStore((state) => state.data);
     const activeLine = useStore((state) => state.activeLine);
     const filterLineById = useStore((state) => state.filterLineById);
-    const { script } = useScript();
+    const { t, name } = useLanguage();
 
     const activeItem = data.find((item) =>
         item.some((d) => d.line_id === activeLine),
@@ -31,9 +31,9 @@ const MapLineSwitcher = () => {
     return (
         <div className="flex flex-col gap-2">
             <p className="text-xs font-medium text-left uppercase tracking-wide dark:text-white/40 text-gray-400">
-                {script === 'cyrillic' ? 'Линија: ' : 'Linija: '}
+                {t('map.line')}:{' '}
                 <span className="dark:text-white text-black">
-                    {script === 'latin' ? activeItem?.[0]?.lat_name : activeItem?.[0]?.cyr_name}
+                    {name(activeItem?.[0])}
                 </span>
             </p>
 
@@ -70,8 +70,7 @@ const MapLineSwitcher = () => {
                 <div className="flex items-center gap-1.5 flex-wrap">
                     {activeItem.map((dir) => {
                         const isDirActive = dir.line_id === activeLine;
-                        const name =
-                            script === 'cyrillic' ? dir.cyr_name : dir.lat_name;
+                        const label = name(dir);
                         return (
                             <button
                                 key={dir.line_id}
@@ -86,7 +85,7 @@ const MapLineSwitcher = () => {
                                 style={isDirActive ? { backgroundColor: activeItem[0].hex_color } : {}}
                             >
                                 <span className="opacity-60">→</span>
-                                {destLabel(name, dir.direction)}
+                                {destLabel(label, dir.direction)}
                             </button>
                         );
                     })}

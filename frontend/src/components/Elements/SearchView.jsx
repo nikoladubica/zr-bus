@@ -1,12 +1,11 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 
 import useStore from '../../store/client/useStore';
-import { useScript } from '../../context/ScriptContext.jsx';
+import useLanguage from '../../hooks/useLanguage';
 import { normalizeForSearch, getUniqueStops } from '../../utils/helpers';
 
 const SearchView = () => {
-    const { script } = useScript();
-    const isCyrillic = script === 'cyrillic';
+    const { t, name } = useLanguage();
 
     const searchQuery = useStore((s) => s.searchQuery);
     const setSearchQuery = useStore((s) => s.setSearchQuery);
@@ -23,13 +22,13 @@ const SearchView = () => {
     const [debouncedQuery, setDebouncedQuery] = useState('');
 
     useEffect(() => {
-        const t = setTimeout(() => inputRef.current?.focus(), 50);
-        return () => clearTimeout(t);
+        const timer = setTimeout(() => inputRef.current?.focus(), 50);
+        return () => clearTimeout(timer);
     }, []);
 
     useEffect(() => {
-        const t = setTimeout(() => setDebouncedQuery(searchQuery), 150);
-        return () => clearTimeout(t);
+        const timer = setTimeout(() => setDebouncedQuery(searchQuery), 150);
+        return () => clearTimeout(timer);
     }, [searchQuery]);
 
     const allStops = useMemo(() => getUniqueStops(allLinesLocations), [allLinesLocations]);
@@ -89,8 +88,6 @@ const SearchView = () => {
             .slice(0, 3);
     }, [recentSearches, allLines]);
 
-    const stopName = (loc) => (isCyrillic ? loc?.cyr_name : loc?.lat_name) || loc?.lat_name || '';
-
     const linesForStop = (entries) => {
         const seen = new Set();
         return entries
@@ -118,13 +115,13 @@ const SearchView = () => {
                     onClick={() => setSearchMode('stanica')}
                     className="flex-1 py-2 text-xs font-medium dark:text-white text-gray-900 border-r dark:border-white/10 border-black/10 rounded-none! rounded-l-2xl!"
                 >
-                    {isCyrillic ? 'Станица' : 'Stanica'}
+                    {t('tabs.stop')}
                 </button>
                 <button
                     onClick={() => setSearchMode('ruta')}
                     className="flex-1 py-2 text-xs font-medium dark:text-white/40 text-gray-400 dark:hover:text-white/60 hover:text-gray-600 transition-colors rounded-none! rounded-r-2xl!"
                 >
-                    {isCyrillic ? 'Рута' : 'Ruta'}
+                    {t('tabs.route')}
                 </button>
             </div>
             <div className="flex items-center gap-2 px-3 pt-2 pb-2 shrink-0 border-b dark:border-white/10 border-black/10">
@@ -135,9 +132,9 @@ const SearchView = () => {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onKeyDown={handleKey}
-                    placeholder={isCyrillic ? 'Претражи станицу / линију' : 'Pretraži stanicu / liniju'}
+                    placeholder={t('home.searchPlaceholder')}
                     className="flex-1 bg-transparent text-sm dark:text-white text-gray-900 placeholder:dark:text-white/30 placeholder:text-gray-400 outline-none"
-                    aria-label={isCyrillic ? 'Претражи' : 'Pretraži'}
+                    aria-label={t('search.label')}
                     autoComplete="off"
                     spellCheck={false}
                 />
@@ -145,7 +142,7 @@ const SearchView = () => {
                     <button
                         onClick={() => setSearchQuery('')}
                         className="w-5 h-5 flex items-center justify-center rounded-full dark:bg-white/20 bg-black/10 dark:text-white/60 text-gray-500 text-xs shrink-0"
-                        aria-label="Obriši"
+                        aria-label={t('common.clear')}
                     >
                         ×
                     </button>
@@ -153,9 +150,9 @@ const SearchView = () => {
                 <button
                     onClick={closeSearch}
                     className="text-sm dark:text-white/50 text-gray-500 dark:hover:text-white/80 hover:text-gray-800 transition-colors shrink-0 pl-1"
-                    aria-label={isCyrillic ? 'Затвори претрагу' : 'Zatvori pretragu'}
+                    aria-label={t('search.close')}
                 >
-                    {isCyrillic ? 'Откажи' : 'Otkaži'}
+                    {t('common.cancel')}
                 </button>
             </div>
 
@@ -166,7 +163,7 @@ const SearchView = () => {
                         {stopResults.length > 0 && (
                             <div className="flex flex-col gap-1">
                                 <p className="text-xs font-medium uppercase tracking-wide dark:text-white/40 text-gray-400">
-                                    {isCyrillic ? 'Станице' : 'Stanice'}
+                                    {t('search.stops')}
                                 </p>
                                 {stopResults.map((stop) => (
                                     <button
@@ -175,7 +172,7 @@ const SearchView = () => {
                                         className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 border text-left w-full dark:hover:bg-white/10 hover:bg-black/8 transition-colors"
                                     >
                                         <span className="text-sm dark:text-white text-gray-900 truncate flex-1">
-                                            {stopName(stop.location)}
+                                            {name(stop.location)}
                                         </span>
                                         <div className="flex items-center gap-1.5 shrink-0">
                                             {linesForStop(stop.entries).map((l) => (
@@ -196,7 +193,7 @@ const SearchView = () => {
                         {lineResults.length > 0 && (
                             <div className="flex flex-col gap-1">
                                 <p className="text-xs font-medium uppercase tracking-wide dark:text-white/40 text-gray-400">
-                                    {isCyrillic ? 'Линије' : 'Linije'}
+                                    {t('search.lines')}
                                 </p>
                                 {lineResults.map((line) => (
                                     <button
@@ -211,7 +208,7 @@ const SearchView = () => {
                                             {line.number}
                                         </span>
                                         <span className="text-sm dark:text-white text-gray-900 truncate">
-                                            {isCyrillic ? line.cyr_name : line.lat_name}
+                                            {name(line)}
                                         </span>
                                     </button>
                                 ))}
@@ -223,9 +220,7 @@ const SearchView = () => {
                 {hasQuery && !hasResults && debouncedQuery === searchQuery && (
                     <div className="py-8 text-center">
                         <p className="text-sm dark:text-white/40 text-gray-400">
-                            {isCyrillic ? 'Нема резултата за „' : 'Nema rezultata za „'}
-                            {searchQuery}
-                            {'"'}
+                            {t('search.noResults', { q: searchQuery })}
                         </p>
                     </div>
                 )}
@@ -235,7 +230,7 @@ const SearchView = () => {
                         {(recentStops.length > 0 || recentLines.length > 0) && (
                             <div className="flex flex-col gap-1">
                                 <p className="text-xs font-medium uppercase tracking-wide dark:text-white/40 text-gray-400">
-                                    {isCyrillic ? 'Недавно' : 'Nedavno'}
+                                    {t('search.recent')}
                                 </p>
                                 {recentStops.map((stop) => (
                                     <button
@@ -245,7 +240,7 @@ const SearchView = () => {
                                     >
                                         <span className="text-xs dark:text-white/40 text-gray-400 shrink-0">↺</span>
                                         <span className="text-sm dark:text-white text-gray-900 truncate flex-1">
-                                            {stopName(stop.location)}
+                                            {name(stop.location)}
                                         </span>
                                     </button>
                                 ))}
@@ -263,7 +258,7 @@ const SearchView = () => {
                                             {line.number}
                                         </span>
                                         <span className="text-sm dark:text-white text-gray-900 truncate">
-                                            {isCyrillic ? line.cyr_name : line.lat_name}
+                                            {name(line)}
                                         </span>
                                     </button>
                                 ))}
@@ -273,7 +268,7 @@ const SearchView = () => {
                         {favouriteStops.length > 0 && (
                             <div className="flex flex-col gap-1">
                                 <p className="text-xs font-medium uppercase tracking-wide dark:text-white/40 text-gray-400">
-                                    {isCyrillic ? 'Омиљене' : 'Omiljene'}
+                                    {t('common.favourites')}
                                 </p>
                                 {favouriteStops.map((stop) => (
                                     <button
@@ -283,7 +278,7 @@ const SearchView = () => {
                                     >
                                         <span className="text-yellow-400 text-sm shrink-0">★</span>
                                         <span className="text-sm dark:text-white text-gray-900 truncate flex-1 text-left">
-                                            {stopName(stop.location)}
+                                            {name(stop.location)}
                                         </span>
                                         <div className="flex items-center gap-1.5 shrink-0">
                                             {linesForStop(stop.entries).map((l) => (
@@ -303,7 +298,7 @@ const SearchView = () => {
 
                         {recentStops.length === 0 && recentLines.length === 0 && favouriteStops.length === 0 && (
                             <p className="text-sm dark:text-white/30 text-gray-400 text-center py-6">
-                                {isCyrillic ? 'Претражи станице и линије' : 'Pretraži stanice i linije'}
+                                {t('search.hint')}
                             </p>
                         )}
                     </>
