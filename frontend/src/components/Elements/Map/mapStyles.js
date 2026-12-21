@@ -22,6 +22,57 @@ const PROTOMAPS_ATTRIBUTION = `<a href="https://protomaps.com" target="_blank" r
 
 const ASSETS = 'https://protomaps.github.io/basemaps-assets';
 
+export const MAP_COLORS = {
+    light: { surface: '#ffffff', ink: '#0e1726', ink3: '#8a94a6', accent: '#2f5bff', casing: '#ffffff' },
+    dark: { surface: '#131a2b', ink: '#eef2f8', ink3: '#6d778c', accent: '#7391ff', casing: '#131a2b' },
+};
+
+const mute = (colors) => Object.fromEntries(
+    Object.entries(colors).flatMap(([keys, value]) => keys.split(' ').map((key) => [key, value])),
+);
+
+const LIGHT_TUNING = mute({
+    'background earth sand beach aerodrome': '#eef1f5',
+    'park_a park_b wood_a wood_b scrub_a scrub_b zoo': '#e3eae7',
+    'water': '#d3deec',
+    'hospital school pedestrian industrial military glacier runway': '#e9ecf1',
+    'buildings pier': '#e1e5eb',
+    'other minor_service minor_a minor_b link major highway': '#ffffff',
+    'minor_service_casing minor_casing link_casing major_casing_late major_casing_early highway_casing_late highway_casing_early': '#dfe3ea',
+    'tunnel_other_casing tunnel_minor_casing tunnel_link_casing tunnel_major_casing tunnel_highway_casing': '#e4e8ee',
+    'tunnel_other tunnel_minor tunnel_link tunnel_major tunnel_highway': '#f4f6f9',
+    'bridges_other_casing bridges_minor_casing bridges_link_casing bridges_major_casing bridges_highway_casing': '#dfe3ea',
+    'bridges_other bridges_minor bridges_link bridges_major bridges_highway': '#ffffff',
+    'railway': '#d5dae3',
+    'boundaries': '#cdd3de',
+    'roads_label_minor roads_label_major ocean_label subplace_label city_label state_label country_label address_label pois': '#8a94a6',
+    'roads_label_minor_halo roads_label_major_halo subplace_label_halo city_label_halo state_label_halo address_label_halo': '#eef1f5',
+});
+
+const DARK_TUNING = mute({
+    'background earth sand beach aerodrome': '#0e1424',
+    'park_a park_b wood_a wood_b scrub_a scrub_b zoo': '#111c2a',
+    'water': '#16233d',
+    'hospital school pedestrian industrial military glacier runway': '#121a2c',
+    'buildings pier': '#182036',
+    'other minor_service minor_a minor_b link': '#1b2338',
+    'major highway': '#222c45',
+    'minor_service_casing minor_casing link_casing major_casing_late major_casing_early highway_casing_late highway_casing_early': '#0e1424',
+    'tunnel_other_casing tunnel_minor_casing tunnel_link_casing tunnel_major_casing tunnel_highway_casing': '#0e1424',
+    'tunnel_other tunnel_minor tunnel_link tunnel_major tunnel_highway': '#161d31',
+    'bridges_other_casing bridges_minor_casing bridges_link_casing bridges_major_casing bridges_highway_casing': '#0e1424',
+    'bridges_other bridges_minor bridges_link bridges_major bridges_highway': '#222c45',
+    'railway': '#263050',
+    'boundaries': '#2a3452',
+    'roads_label_minor roads_label_major ocean_label subplace_label city_label state_label country_label address_label pois': '#6d778c',
+    'roads_label_minor_halo roads_label_major_halo subplace_label_halo city_label_halo state_label_halo address_label_halo': '#0e1424',
+});
+
+const tunedFlavor = (theme) => ({
+    ...namedFlavor(theme),
+    ...(theme === 'dark' ? DARK_TUNING : LIGHT_TUNING),
+});
+
 const buildings3d = (theme) => ({
     id: 'buildings-3d',
     type: 'fill-extrusion',
@@ -29,7 +80,7 @@ const buildings3d = (theme) => ({
     'source-layer': 'buildings',
     minzoom: 14,
     paint: {
-        'fill-extrusion-color': theme === 'dark' ? '#2a2a2e' : '#d9d6d0',
+        'fill-extrusion-color': theme === 'dark' ? '#1f2842' : '#dde1e8',
         'fill-extrusion-height': ['coalesce', ['get', 'height'], 6],
         'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
         'fill-extrusion-opacity': 0.9,
@@ -37,7 +88,7 @@ const buildings3d = (theme) => ({
 });
 
 const vectorStyle = (theme) => {
-    const baseLayers = layers('protomaps', namedFlavor(theme), { lang: 'sr' }).flatMap((layer) =>
+    const baseLayers = layers('protomaps', tunedFlavor(theme), { lang: 'sr' }).flatMap((layer) =>
         // Flat footprints stay below z14 where the extrusion layer is hidden.
         layer.id === 'buildings' ? [{ ...layer, maxzoom: 14 }, buildings3d(theme)] : [layer],
     );

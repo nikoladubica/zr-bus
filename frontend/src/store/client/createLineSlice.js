@@ -20,6 +20,16 @@ const loadFavourites = () => {
     }
 };
 
+export const DEFAULT_MAP_VIEW = {
+    mode: 'network',
+    highlightLine: null,
+    selectedLine: null,
+    selectedDirection: 'A',
+    selectedStop: null,
+    journey: null,
+    walkTo: null,
+};
+
 const createLineSlice = (set, get) => ({
     activeLine: 1,
     line: null,
@@ -39,6 +49,8 @@ const createLineSlice = (set, get) => ({
     mapIs3d: false,
     sheetSnap: 'peek',
     mapInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+    mapView: DEFAULT_MAP_VIEW,
+    mapFit: null,
     allLinesLocations: [],
     closestStopInfo: null,
     closestStopDepartures: [],
@@ -59,6 +71,16 @@ const createLineSlice = (set, get) => ({
         if (['top', 'right', 'bottom', 'left'].every((side) => current[side] === insets[side])) return;
         set({ mapInsets: insets });
     },
+
+    setMapView: (patch) => {
+        const current = get().mapView;
+        if (Object.keys(patch).every((key) => current[key] === patch[key])) return;
+        set({ mapView: { ...current, ...patch } });
+    },
+
+    resetMapView: () => set({ mapView: DEFAULT_MAP_VIEW }),
+
+    requestMapFit: (target) => set({ mapFit: { target, seq: (get().mapFit?.seq ?? 0) + 1 } }),
 
     setMapIs3d: (value) => {
         if (get().mapIs3d !== value) set({ mapIs3d: value });

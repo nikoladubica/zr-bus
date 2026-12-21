@@ -119,6 +119,7 @@ const messages = {
     'timetable.noStops': { lat: 'Nema podataka o stanicama.', en: 'No stop data.' },
 
     'map.line': { lat: 'Linija', en: 'Line' },
+    'map.lineCount': { lat: '{n} lin.', en: '{n} lines' },
     'map.northUp': { lat: 'Sever gore, 2D prikaz', en: 'North up, 2D view' },
 
     'about.heading': { lat: 'ZR-Bus', cyr: 'ЗР-Бус', en: 'ZR-Bus' },

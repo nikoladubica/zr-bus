@@ -97,3 +97,10 @@
         background-position: 0% 50%;
     }
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .map-pulse {
+        animation: none;
+        opacity: 0.3;
+    }
+}

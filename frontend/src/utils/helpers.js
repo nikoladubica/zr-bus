@@ -24,6 +24,8 @@ export const getDistance = (origin, destination) => {
 };
 
 export const getClosestStation = (stations, currentLocation) => {
+    if (currentLocation?.lat == null || currentLocation?.lng == null) return null;
+
     let distances = [];
 
     stations.forEach((station) => {

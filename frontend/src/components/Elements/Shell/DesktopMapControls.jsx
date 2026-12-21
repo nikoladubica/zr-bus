@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useMap } from 'react-map-gl/maplibre';
 
 import { Icon } from '../../UI';
-import { position } from '../../../utils/enums';
+import { mapView } from '../../../utils/mapView';
 import useLanguage from '../../../hooks/useLanguage';
 import useStore from '../../../store/client/useStore';
 
@@ -18,15 +18,7 @@ const DesktopMapControls = () => {
 
     const zoomIn = useCallback(() => mapRef?.getMap().zoomIn(), [mapRef]);
     const zoomOut = useCallback(() => mapRef?.getMap().zoomOut(), [mapRef]);
-    const fit = useCallback(() => {
-        mapRef?.getMap().flyTo({
-            center: [position.lng, position.lat],
-            zoom: 13,
-            bearing: 0,
-            padding: useStore.getState().mapInsets,
-            essential: true,
-        });
-    }, [mapRef]);
+    const fit = useCallback(() => mapView.fit('core'), []);
 
     const segment = (active) =>
         `h-9 px-3.5 flex items-center gap-1.5 rounded-[10px] border-0 text-[13.5px] font-extrabold cursor-pointer ${
