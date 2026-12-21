@@ -27,6 +27,42 @@ const messages = {
     'day.sunday': { lat: 'Nedelja', en: 'Sunday' },
     'day.everyday': { lat: 'Svaki dan', en: 'Every day' },
 
+    'nav.explore': { lat: 'Istraži', en: 'Explore' },
+    'nav.nearby': { lat: 'Blizu', en: 'Nearby' },
+    'nav.planner': { lat: 'Planer', en: 'Planner' },
+    'nav.lines': { lat: 'Linije', en: 'Lines' },
+    'nav.saved': { lat: 'Sačuvano', en: 'Saved' },
+    'nav.guide': { lat: 'Vodič', en: 'Guide' },
+    'nav.city3d': { lat: '3D grad', en: '3D city' },
+
+    'shell.brandSubtitle': { lat: 'Gradski prevoz Zrenjanin', en: 'Zrenjanin city transit' },
+    'shell.where': { lat: 'Kuda idete?', en: 'Where to?' },
+    'shell.searchPlaceholder': { lat: 'Pretraži stanicu, liniju ili mesto', en: 'Search a stop, line or place' },
+    'shell.app': { lat: 'Aplikacija', en: 'App' },
+    'shell.mainNav': { lat: 'Glavna navigacija', en: 'Main navigation' },
+    'shell.tabs': { lat: 'Navigacija', en: 'Navigation' },
+    'shell.themeToLight': { lat: 'Prebaci na svetlu temu', en: 'Switch to light theme' },
+    'shell.themeToDark': { lat: 'Prebaci na tamnu temu', en: 'Switch to dark theme' },
+    'shell.building3d': { lat: '3D grad je u izradi…', en: 'The 3D city is a work in progress…' },
+    'shell.sheetHandle': { lat: 'Promeni visinu panela', en: 'Resize panel' },
+    'shell.viewMode': { lat: 'Prikaz mape', en: 'Map view' },
+    'shell.zoomIn': { lat: 'Približi', en: 'Zoom in' },
+    'shell.zoomOut': { lat: 'Udalji', en: 'Zoom out' },
+    'shell.fit': { lat: 'Prikaži ceo grad', en: 'Show the whole city' },
+
+    'hint.explore': { lat: 'Pređite mišem preko linije da je istaknete', en: 'Hover a line to highlight it' },
+    'hint.planner': { lat: 'Izaberite polazište i odredište', en: 'Pick a start and a destination' },
+    'hint.lines': { lat: 'Izaberite liniju da vidite trasu', en: 'Pick a line to see its route' },
+    'hint.saved': { lat: 'Vaša sačuvana mesta i stanice', en: 'Your saved places and stops' },
+    'hint.guide': { lat: 'Vodič za nove putnike', en: 'A guide for new riders' },
+
+    'placeholder.soon': { lat: 'Ovaj ekran stiže uskoro.', en: 'This screen is coming soon.' },
+
+    'settings.theme': { lat: 'Tema', en: 'Theme' },
+    'settings.install': { lat: 'Instaliraj aplikaciju', en: 'Install the app' },
+    'theme.light': { lat: 'Svetla', en: 'Light' },
+    'theme.dark': { lat: 'Tamna', en: 'Dark' },
+
     'tabs.stop': { lat: 'Stanica', en: 'Stop' },
     'tabs.route': { lat: 'Ruta', en: 'Route' },
 

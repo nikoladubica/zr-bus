@@ -295,6 +295,8 @@ const InterCityRoute = ({ corridor }) => {
                     snapTo={sheetSnap}
                     onSnapChange={setSheetSnap}
                     topOffset={headerHeight}
+                    aside
+                    className="md:hidden"
                 >
                     <InterCitySheetContent
                         config={config}

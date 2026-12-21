@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import MapGL, { AttributionControl, Layer, Marker, Source } from 'react-map-gl/maplibre';
+import MapGL, { AttributionControl, Layer, Marker, ScaleControl, Source } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import MapCameraControls from './MapCameraControls';
@@ -58,6 +58,7 @@ const Map = () => {
         map.flyTo({
             center: [Number(mapCenter.lng), Number(mapCenter.lat)],
             zoom: mapZoom,
+            padding: useStore.getState().mapInsets,
             essential: true,
         });
     }, [mapCenter, mapZoom]);
@@ -179,6 +180,7 @@ const Map = () => {
                 onClick={handleClick}
             >
                 <AttributionControl compact position="top-right" />
+                <ScaleControl unit="metric" position="bottom-right" />
                 <MapCameraControls />
 
                 {routeGeoJson && (

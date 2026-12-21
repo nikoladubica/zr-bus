@@ -1,6 +1,11 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router';
+import AppShell from './components/Elements/Shell/AppShell';
 import Home from './components/Pages/Home';
+import Planner from './components/Pages/Planner';
+import Lines from './components/Pages/Lines';
+import Saved from './components/Pages/Saved';
+import Guide from './components/Pages/Guide';
 import About from './components/Pages/About';
 import Timetable from './components/Pages/Timetable';
 import InterCityRoute from './components/Pages/InterCityRoute';
@@ -19,7 +24,14 @@ const PublicShell = ({ children }) => (
 const App = () => {
     return (
         <Routes>
-            <Route path="/" element={<PublicShell><Home /></PublicShell>} />
+            <Route element={<AppShell />}>
+                <Route index element={<Home />} />
+                <Route path="planer" element={<Planner />} />
+                <Route path="linije" element={<Lines />} />
+                <Route path="linije/:broj" element={<Lines />} />
+                <Route path="sacuvano" element={<Saved />} />
+                <Route path="vodic" element={<Guide />} />
+            </Route>
             <Route path="o-nama" element={<PublicShell><About /></PublicShell>} />
             <Route path="red-voznje/:lineId?" element={<PublicShell><Timetable /></PublicShell>} />
             <Route path="autobus/novi-sad-zrenjanin" element={<PublicShell><InterCityRoute corridor="novi-sad-zrenjanin" /></PublicShell>} />

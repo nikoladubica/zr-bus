@@ -38,6 +38,7 @@ const createLineSlice = (set, get) => ({
     mapZoom: 13,
     mapIs3d: false,
     sheetSnap: 'peek',
+    mapInsets: { top: 0, right: 0, bottom: 0, left: 0 },
     allLinesLocations: [],
     closestStopInfo: null,
     closestStopDepartures: [],
@@ -52,6 +53,12 @@ const createLineSlice = (set, get) => ({
     tripResults: [],
     tripLoading: false,
     tripError: null,
+
+    setMapInsets: (insets) => {
+        const current = get().mapInsets;
+        if (['top', 'right', 'bottom', 'left'].every((side) => current[side] === insets[side])) return;
+        set({ mapInsets: insets });
+    },
 
     setMapIs3d: (value) => {
         if (get().mapIs3d !== value) set({ mapIs3d: value });
@@ -433,7 +440,7 @@ const createLineSlice = (set, get) => ({
 
         getCurrentLocation();
         set({
-            mapCenter: currentLocation,
+            mapCenter: { ...currentLocation },
             mapZoom: 15,
         });
     },

@@ -12,7 +12,7 @@ const { render } = await import('./.vite-ssg-temp/entry-server.mjs');
 const templatePath = path.join(distDir, 'index.html.tpl');
 const indexHtml = await fs.readFile(templatePath, 'utf-8');
 
-const staticRoutes = ['/', '/o-nama', '/red-voznje'];
+const staticRoutes = ['/', '/planer', '/linije', '/sacuvano', '/vodic', '/o-nama', '/red-voznje'];
 const noindexRoutes = ['/prijava'];
 
 let allLines = [];

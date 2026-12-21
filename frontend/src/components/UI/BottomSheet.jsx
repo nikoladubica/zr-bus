@@ -1,114 +1,120 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-const SHEET_HEIGHT_VH = 92;
+import useLanguage from '../../hooks/useLanguage';
 
-const computeFullSnap = (topOffsetPx) => {
-    if (!topOffsetPx || !window.innerHeight) return 0;
-    return Math.max(0, Math.ceil((topOffsetPx / window.innerHeight) * 100) - (100 - SHEET_HEIGHT_VH));
-};
+const PEEK_VISIBLE = 112;
+const HALF_RATIO = 0.43;
+const TAP_SLOP = 6;
 
-const BottomSheet = ({ children, header, snapTo = 'peek', onSnapChange, topOffset = 0 }) => {
-    const [fullSnap, setFullSnap] = useState(() => computeFullSnap(topOffset));
+const BottomSheet = ({
+    children,
+    header,
+    snapTo = 'peek',
+    onSnapChange,
+    onHeightChange,
+    topOffset = 118,
+    bottomInset = 0,
+    aside = false,
+    className = '',
+}) => {
+    const { t } = useLanguage();
+    const [viewportH, setViewportH] = useState(800);
+    const [dragTop, setDragTop] = useState(null);
+    const drag = useRef(null);
+    const heightCb = useRef(onHeightChange);
+    heightCb.current = onHeightChange;
 
     useEffect(() => {
-        const update = () => setFullSnap(computeFullSnap(topOffset));
+        const update = () => setViewportH(window.innerHeight);
         update();
         window.addEventListener('resize', update);
         return () => window.removeEventListener('resize', update);
-    }, [topOffset]);
+    }, []);
 
-    const snaps = useMemo(
-        () => ({ peek: 74, half: 37, full: fullSnap }),
-        [fullSnap],
-    );
+    const snaps = useMemo(() => {
+        const full = Math.min(topOffset, viewportH);
+        const peek = Math.max(full, viewportH - bottomInset - PEEK_VISIBLE);
+        const half = Math.min(peek, Math.max(full, Math.round(viewportH * HALF_RATIO)));
+        return { peek, half, full };
+    }, [topOffset, bottomInset, viewportH]);
 
-    const [translateVh, setTranslateVh] = useState(snaps[snapTo] ?? snaps.peek);
-    const [isDragging, setIsDragging] = useState(false);
-    const touchStartY = useRef(null);
-    const startTranslate = useRef(null);
-    const translateRef = useRef(snaps[snapTo] ?? snaps.peek);
-    const snapsRef = useRef(snaps);
-    snapsRef.current = snaps;
-
-    const setTranslate = (val) => {
-        translateRef.current = val;
-        setTranslateVh(val);
-    };
+    const top = dragTop ?? snaps[snapTo] ?? snaps.peek;
+    const isDragging = dragTop !== null;
 
     useEffect(() => {
-        if (snapTo && snaps[snapTo] !== undefined) {
-            setTranslate(snaps[snapTo]);
-        }
-    }, [snapTo, snaps]);
+        if (!isDragging) heightCb.current?.(Math.max(0, viewportH - top));
+    }, [top, viewportH, isDragging]);
 
-    const snapToNearest = () => {
-        const current = translateRef.current;
-        const [name, value] = Object.entries(snapsRef.current).reduce((best, curr) =>
-            Math.abs(curr[1] - current) < Math.abs(best[1] - current) ? curr : best
+    const toggle = useCallback(() => {
+        onSnapChange?.(snapTo === 'full' ? 'half' : 'full');
+    }, [snapTo, onSnapChange]);
+
+    const onPointerDown = (e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { startY: e.clientY, startTop: top, moved: false, top };
+    };
+
+    const onPointerMove = (e) => {
+        const state = drag.current;
+        if (!state) return;
+        const dy = e.clientY - state.startY;
+        if (!state.moved && Math.abs(dy) < TAP_SLOP) return;
+        state.moved = true;
+        state.top = Math.max(snaps.full, Math.min(snaps.peek, state.startTop + dy));
+        setDragTop(state.top);
+    };
+
+    const onPointerUp = () => {
+        const state = drag.current;
+        drag.current = null;
+        if (!state) return;
+        if (!state.moved) {
+            toggle();
+            return;
+        }
+        const [name] = Object.entries(snaps).reduce((best, curr) =>
+            Math.abs(curr[1] - state.top) < Math.abs(best[1] - state.top) ? curr : best,
         );
-        setTranslate(value);
+        setDragTop(null);
         onSnapChange?.(name);
     };
 
-    const onTouchStart = (e) => {
-        touchStartY.current = e.touches[0].clientY;
-        startTranslate.current = translateRef.current;
-        setIsDragging(true);
+    const onClick = (e) => {
+        if (e.detail === 0) toggle();
     };
-
-    const onTouchMove = (e) => {
-        const dy = e.touches[0].clientY - touchStartY.current;
-        const delta = (dy / window.innerHeight) * 100;
-        const clamped = Math.max(snapsRef.current.full, Math.min(snapsRef.current.peek, startTranslate.current + delta));
-        setTranslate(clamped);
-    };
-
-    const onTouchEnd = () => {
-        setIsDragging(false);
-        snapToNearest();
-    };
-
-    const sheetBg = 'dark:bg-[#222222] bg-white/95 backdrop-blur-2xl';
 
     return (
         <>
-            {/* Desktop: persistent side panel */}
-            <aside className={`hidden md:flex flex-col w-[380px] shrink-0 h-full z-[500] relative ${sheetBg} border-r dark:border-white/10 border-black/10`}>
-                {header && (
-                    <div className="shrink-0 border-b dark:border-white/10 border-black/10">
-                        {header}
-                    </div>
-                )}
-                <div className="flex-1 overflow-y-auto overscroll-contain">
-                    {children}
-                </div>
-            </aside>
+            {aside && (
+                <aside className="hidden md:flex flex-col w-[380px] shrink-0 h-full z-[500] relative bg-surface border-r border-hair">
+                    {header && <div className="shrink-0 border-b border-hair">{header}</div>}
+                    <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
+                </aside>
+            )}
 
-            {/* Mobile: draggable bottom sheet */}
             <div
-                className={`md:hidden fixed bottom-0 left-0 right-0 z-[600] rounded-t-3xl ${sheetBg} border-t dark:border-white/10 border-black/10 shadow-2xl pointer-events-none`}
+                className={`fixed left-0 right-0 bottom-0 z-[600] flex flex-col bg-surface rounded-t-sheet shadow-[0_-6px_28px_rgba(14,23,38,0.14)] ${className}`}
                 style={{
-                    height: `${SHEET_HEIGHT_VH}vh`,
-                    transform: `translateY(${translateVh}vh)`,
-                    transition: isDragging ? 'none' : 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)',
-                    paddingBottom: 'env(safe-area-inset-bottom)',
+                    top,
+                    transition: isDragging ? 'none' : 'top 0.38s cubic-bezier(0.2, 0.85, 0.25, 1)',
                 }}
             >
-                <div
-                    className="pointer-events-auto flex justify-center pt-3 pb-2 touch-none cursor-grab active:cursor-grabbing"
-                    onTouchStart={onTouchStart}
-                    onTouchMove={onTouchMove}
-                    onTouchEnd={onTouchEnd}
+                <button
+                    type="button"
+                    aria-label={t('shell.sheetHandle')}
+                    onPointerDown={onPointerDown}
+                    onPointerMove={onPointerMove}
+                    onPointerUp={onPointerUp}
+                    onPointerCancel={onPointerUp}
+                    onClick={onClick}
+                    className="shrink-0 flex justify-center items-center w-full h-8 p-0 border-0 bg-transparent rounded-none touch-none cursor-grab active:cursor-grabbing"
                 >
-                    <div className="w-10 h-1 rounded-full dark:bg-white/25 bg-black/20" />
-                </div>
+                    <span className="w-10 h-[5px] rounded-full bg-surface-3" />
+                </button>
 
                 <div
-                    className="pointer-events-auto overflow-y-auto overscroll-contain"
-                    style={{
-                        height: `calc(${SHEET_HEIGHT_VH - translateVh}vh)`,
-                        transition: isDragging ? 'none' : 'height 0.3s cubic-bezier(0.32, 0.72, 0, 1)',
-                    }}
+                    className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+                    style={{ paddingBottom: `calc(${bottomInset}px + env(safe-area-inset-bottom, 0px))` }}
                 >
                     {children}
                 </div>

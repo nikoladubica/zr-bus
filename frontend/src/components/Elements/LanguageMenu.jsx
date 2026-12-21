@@ -9,7 +9,7 @@ const OPTIONS = [
     { value: 'en', code: 'EN', label: 'English' },
 ];
 
-const LanguageMenu = () => {
+const LanguageMenu = ({ variant = 'chip' }) => {
     const { lang, setLang, t } = useLanguage();
     const [open, setOpen] = useState(false);
     const rootRef = useRef(null);
@@ -72,9 +72,13 @@ const LanguageMenu = () => {
                 aria-haspopup="true"
                 aria-expanded={open}
                 aria-label={t('lang.label')}
-                className="h-9 px-2.5 flex items-center gap-1.5 rounded-full border-0 bg-surface-2 text-ink text-xs font-extrabold tracking-wide cursor-pointer"
+                className={
+                    variant === 'floating'
+                        ? 'w-[52px] h-[52px] p-0 grid place-items-center rounded-[17px] border-0 bg-surface shadow-pop text-ink text-[13px] font-extrabold tracking-wide cursor-pointer'
+                        : 'h-9 px-2.5 flex items-center gap-1.5 rounded-full border-0 bg-surface-2 text-ink text-xs font-extrabold tracking-wide cursor-pointer'
+                }
             >
-                <Icon name="globe" size={16} />
+                {variant !== 'floating' && <Icon name="globe" size={16} />}
                 {current.code}
             </button>
 
