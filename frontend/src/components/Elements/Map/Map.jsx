@@ -1,20 +1,17 @@
-import { useEffect, useMemo } from 'react';
-import {
-    MapContainer,
-    TileLayer,
-    CircleMarker,
-    Polyline,
-    Pane,
-} from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import MapGL, { AttributionControl, Layer, Marker, Source } from 'react-map-gl/maplibre';
+import 'maplibre-gl/dist/maplibre-gl.css';
 
-import MapChangeView from './MapChangeView';
-
+import { getHomeStyle, TILES_BOUNDS } from './mapStyles';
 import { getClosestStation } from '../../../utils/helpers';
+import { position } from '../../../utils/enums';
 import useStore from '../../../store/client/useStore';
 import { useScript } from '../../../context/ScriptContext.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { useRetro } from '../../../context/RetroContext.jsx';
+
+const STOPS_LAYER_ID = 'stops';
+const STOP_PITCH = 55;
 
 const Map = () => {
     const { script } = useScript();
@@ -36,6 +33,12 @@ const Map = () => {
     const geoError = useStore((state) => state.geoError);
     const fetchAllLinesLocations = useStore((state) => state.fetchAllLinesLocations);
 
+    const mapRef = useRef(null);
+    const [cursor, setCursor] = useState('');
+    const lineColor = line?.hex_color || '#404040';
+    const isCyrillic = script === 'cyrillic';
+    const hasCenter = mapCenter?.lat != null && mapCenter?.lng != null;
+
     useEffect(() => {
         fetchLines();
     }, [fetchLines]);
@@ -52,6 +55,17 @@ const Map = () => {
         fetchAllLinesLocations();
     }, [fetchAllLinesLocations]);
 
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || mapCenter?.lat == null || mapCenter?.lng == null) return;
+        map.flyTo({
+            center: [mapCenter.lng, mapCenter.lat],
+            zoom: mapZoom,
+            pitch: mapZoom >= 16 ? STOP_PITCH : map.getPitch(),
+            essential: true,
+        });
+    }, [mapCenter, mapZoom]);
+
     const uniqueStops = useMemo(() => {
         const byLocation = {};
         linesLocations.forEach((marker) => {
@@ -67,23 +81,61 @@ const Map = () => {
         }));
     }, [linesLocations]);
 
-    const closestStation = useMemo(() => {
-        const station = getClosestStation(linesLocations, currentLocation);
+    const stopsGeoJson = useMemo(() => ({
+        type: 'FeatureCollection',
+        features: uniqueStops
+            .filter((stop) => stop.location?.lat != null && stop.location?.lng != null)
+            .map((stop) => ({
+                type: 'Feature',
+                geometry: { type: 'Point', coordinates: [Number(stop.location.lng), Number(stop.location.lat)] },
+                properties: { locationId: stop.locationId },
+            })),
+    }), [uniqueStops]);
 
-        return station?.coords ? (
-            <CircleMarker
-                center={station?.coords}
-                className="leaflet-pulse"
-                radius={12}
-                pathOptions={{
-                    color: line?.hex_color || '#404040',
-                    weight: 0,
-                    fillColor: line?.hex_color || '#404040',
-                    fillOpacity: 0.3,
-                }}
-            />
-        ) : null;
-    }, [linesLocations, currentLocation]);
+    const routeGeoJson = useMemo(() => (
+        line?.route?.coordinates
+            ? { type: 'Feature', geometry: line.route, properties: {} }
+            : null
+    ), [line]);
+
+    const closestStation = useMemo(
+        () => getClosestStation(linesLocations, currentLocation),
+        [linesLocations, currentLocation],
+    );
+
+    const stopsLayer = useMemo(() => {
+        const isSelected = ['==', ['get', 'locationId'], selectedStopId ?? -1];
+        return {
+            id: STOPS_LAYER_ID,
+            type: 'circle',
+            paint: {
+                'circle-radius': ['case', isSelected, 9, 6],
+                'circle-color': ['case', isSelected, lineColor, '#ffffff'],
+                'circle-stroke-color': ['case', isSelected, '#ffffff', lineColor],
+                'circle-stroke-width': ['case', isSelected, 2.5, 1],
+            },
+        };
+    }, [selectedStopId, lineColor]);
+
+    const routeLayer = useMemo(() => ({
+        id: 'route',
+        type: 'line',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+            'line-color': lineColor,
+            'line-width': 3,
+            ...(line?.direction === 'B' ? { 'line-dasharray': [1, 2.5] } : {}),
+        },
+    }), [lineColor, line?.direction]);
+
+    const handleClick = useCallback((event) => {
+        const locationId = event.features?.[0]?.properties?.locationId;
+        if (locationId != null) fetchStopDepartures(locationId);
+    }, [fetchStopDepartures]);
+
+    const resetCamera = useCallback(() => {
+        mapRef.current?.easeTo({ pitch: 0, bearing: 0 });
+    }, []);
 
     if (isLoading && data.length === 0) {
         return (
@@ -91,7 +143,7 @@ const Map = () => {
                 <div className="flex flex-col items-center gap-3">
                     <div className="w-8 h-8 rounded-full border-2 dark:border-white/20 border-black/20 border-t-transparent animate-spin" />
                     <span className="text-sm dark:text-white/50 text-gray-500">
-                        {script === 'cyrillic' ? 'Учитавање...' : 'Učitavanje...'}
+                        {isCyrillic ? 'Учитавање...' : 'Učitavanje...'}
                     </span>
                 </div>
             </div>
@@ -111,113 +163,78 @@ const Map = () => {
 
     return (
         <div className="relative w-full h-full">
-            <MapContainer
-                className="MapContainer w-full h-full"
-                center={mapCenter}
-                zoom={mapZoom}
-                scrollWheelZoom={true}
-                zoomControl={false}
+            <MapGL
+                ref={mapRef}
+                initialViewState={{
+                    longitude: hasCenter ? mapCenter.lng : position.lng,
+                    latitude: hasCenter ? mapCenter.lat : position.lat,
+                    zoom: mapZoom,
+                }}
+                mapStyle={getHomeStyle(theme, retro)}
+                maxBounds={TILES_BOUNDS}
+                minZoom={11}
+                maxZoom={19}
+                maxPitch={70}
+                style={{ width: '100%', height: '100%' }}
+                attributionControl={false}
+                interactiveLayerIds={[STOPS_LAYER_ID]}
+                cursor={cursor}
+                onMouseEnter={() => setCursor('pointer')}
+                onMouseLeave={() => setCursor('')}
+                onClick={handleClick}
             >
-                <MapChangeView center={mapCenter} zoom={mapZoom} />
-                <TileLayer
-                    key={retro ? 'retro' : theme}
-                    url={
-                        retro
-                            ? 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
-                            : (theme === 'dark'
-                                ? 'https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png'
-                                : 'https://cartodb-basemaps-{s}.global.ssl.fastly.net/light_all/{z}/{x}/{y}.png')
-                    }
-                    subdomains={retro || theme === 'light' ? ['a', 'b', 'c'] : []}
-                />
+                <AttributionControl compact position="bottom-right" />
 
-                {/* Bus Stops */}
-                {uniqueStops.length > 0 && (
-                    <Pane name="stopsPane" style={{ zIndex: 650 }}>
-                        {uniqueStops.map((stop) => {
-                            const isSelected = selectedStopId === stop.locationId;
-                            return (
-                                <CircleMarker
-                                    key={`marker_${stop.locationId}`}
-                                    center={[stop.location?.lat, stop.location?.lng]}
-                                    radius={isSelected ? 9 : 6}
-                                    pathOptions={
-                                        isSelected
-                                            ? {
-                                                color: '#ffffff',
-                                                weight: 2.5,
-                                                fillColor: line?.hex_color || '#404040',
-                                                fillOpacity: 1,
-                                            }
-                                            : {
-                                                color: line?.hex_color || '#404040',
-                                                weight: 1,
-                                                fillColor: '#ffffff',
-                                                fillOpacity: 1,
-                                            }
-                                    }
-                                    eventHandlers={{
-                                        click: () => fetchStopDepartures(stop.locationId),
-                                    }}
-                                />
-                            );
-                        })}
-                    </Pane>
+                {routeGeoJson && (
+                    <Source id="route" type="geojson" data={routeGeoJson}>
+                        <Layer {...routeLayer} />
+                    </Source>
                 )}
 
-                {/* Marking the closest station */}
-                {closestStation}
+                <Source id="stops" type="geojson" data={stopsGeoJson}>
+                    <Layer {...stopsLayer} />
+                </Source>
 
-                {/* Route Line */}
-                {!!line && !!line?.route?.coordinates ? (
-                    <Polyline
-                        key={line.id}
-                        positions={line.route.coordinates.map(
-                            ([lng, lat]) => [lat, lng],
-                        )}
-                        pathOptions={{
-                            color: line?.hex_color || '#404040',
-                        }}
-                        dashArray={line?.direction === 'B' ? '4, 10' : ''}
-                    />
-                ) : null}
+                {closestStation?.coords?.[0] != null && closestStation?.coords?.[1] != null && (
+                    <Marker
+                        longitude={Number(closestStation.coords[1])}
+                        latitude={Number(closestStation.coords[0])}
+                        style={{ pointerEvents: 'none' }}
+                    >
+                        <div
+                            className="map-pulse w-6 h-6 rounded-full"
+                            style={{ backgroundColor: `color-mix(in srgb, ${lineColor} 30%, transparent)` }}
+                        />
+                    </Marker>
+                )}
 
-                {/* Current Location */}
                 {!!currentLocation?.lat && !!currentLocation?.lng && (
-                    <>
-                        {/* Outer glow */}
-                        <CircleMarker
-                            className="leaflet-pulse"
-                            center={[
-                                currentLocation.lat,
-                                currentLocation.lng,
-                            ]}
-                            radius={12}
-                            pathOptions={{
-                                color: '#2286ff',
-                                weight: 0,
-                                fillColor: '#2286ff',
-                                fillOpacity: 0.3,
-                            }}
-                        />
-
-                        {/* Inner dot */}
-                        <CircleMarker
-                            center={[
-                                currentLocation.lat,
-                                currentLocation.lng,
-                            ]}
-                            radius={5}
-                            pathOptions={{
-                                color: '#ffffff',
-                                weight: 2,
-                                fillColor: '#2286ff',
-                                fillOpacity: 1,
-                            }}
-                        />
-                    </>
+                    <Marker
+                        longitude={currentLocation.lng}
+                        latitude={currentLocation.lat}
+                        style={{ pointerEvents: 'none' }}
+                    >
+                        <div className="relative w-6 h-6 flex items-center justify-center">
+                            <div className="map-pulse absolute inset-0 rounded-full bg-[#2286ff]/30" />
+                            <div className="relative w-3 h-3 rounded-full bg-[#2286ff] border-2 border-white" />
+                        </div>
+                    </Marker>
                 )}
-            </MapContainer>
+            </MapGL>
+
+            <button
+                type="button"
+                onClick={resetCamera}
+                title={isCyrillic ? 'Север горе / 2D' : 'Sever gore / 2D'}
+                aria-label={isCyrillic ? 'Врати поглед на север и 2D' : 'Vrati pogled na sever i 2D'}
+                className={`absolute right-3 top-1/2 -translate-y-1/2 z-[500] select-none ${
+                    retro
+                        ? 'win-btn text-xs'
+                        : 'w-9 h-9 rounded-full text-[11px] font-bold backdrop-blur-xl dark:bg-black/60 bg-white/80 border dark:border-white/15 border-black/10 dark:text-white/80 text-gray-700 shadow'
+                }`}
+            >
+                2D
+            </button>
 
             {geoError && (
                 <div className="absolute bottom-4 right-4 z-[1000] px-3 py-1.5 rounded-full dark:bg-black/70 bg-white/80 backdrop-blur-xl border dark:border-white/10 border-black/10 shadow text-xs dark:text-white/60 text-gray-500">

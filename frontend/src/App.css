@@ -28,7 +28,7 @@
     display: none !important;
 }
 
-.leaflet-pulse {
+.map-pulse {
     animation: pulse-opacity 1.5s ease-in-out infinite;
 }
 
