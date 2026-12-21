@@ -4,10 +4,11 @@ import { BrowserRouter } from 'react-router';
 import { HelmetProvider } from 'react-helmet-async';
 
 import { ThemeProvider } from './context/ThemeContext.jsx';
-import { RetroProvider } from './context/RetroContext.jsx';
 import { ScriptProvider } from './context/ScriptContext.jsx';
 import './index.css';
 import App from './App.jsx';
+
+localStorage.removeItem('retro');
 
 const container = document.getElementById('root');
 const isSSR = container.hasAttribute('data-server-rendered');
@@ -17,11 +18,9 @@ const app = (
         <HelmetProvider>
             <BrowserRouter>
                 <ThemeProvider>
-                    <RetroProvider>
-                        <ScriptProvider>
-                            <App />
-                        </ScriptProvider>
-                    </RetroProvider>
+                    <ScriptProvider>
+                        <App />
+                    </ScriptProvider>
                 </ThemeProvider>
             </BrowserRouter>
         </HelmetProvider>

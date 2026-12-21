@@ -9,14 +9,12 @@ import { position } from '../../../utils/enums';
 import useStore from '../../../store/client/useStore';
 import { useScript } from '../../../context/ScriptContext.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
-import { useRetro } from '../../../context/RetroContext.jsx';
 
 const STOPS_LAYER_ID = 'stops';
 
 const Map = () => {
     const { script } = useScript();
     const { theme } = useTheme();
-    const { retro } = useRetro();
     const data = useStore((state) => state.data);
     const line = useStore((state) => state.line);
     const linesLocations = useStore((state) => state.linesLocations);
@@ -168,7 +166,7 @@ const Map = () => {
                     latitude: Number(hasCenter ? mapCenter.lat : position.lat),
                     zoom: mapZoom,
                 }}
-                mapStyle={getHomeStyle(theme, retro)}
+                mapStyle={getHomeStyle(theme)}
                 maxBounds={TILES_BOUNDS}
                 minZoom={11}
                 maxZoom={19}

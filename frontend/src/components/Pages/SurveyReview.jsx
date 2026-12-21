@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { MapContainer, Marker, Polyline, Popup, TileLayer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
+import '../../admin.css';
 
 import ToastContainer, { ToastProvider, useToast } from '../UI/Toast';
 import { API_URL, SURVEY_API, authFetch } from '../../utils/api';

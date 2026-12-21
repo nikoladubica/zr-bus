@@ -4,6 +4,7 @@ import { MapContainer, Marker, Polyline, TileLayer, useMapEvents } from 'react-l
 import 'leaflet/dist/leaflet.css';
 import { Link, useNavigate } from 'react-router';
 import L from 'leaflet';
+import '../../admin.css';
 
 import ToastContainer, { ToastProvider, useToast } from '../UI/Toast';
 import { DEPARTURES_API, LINES_API, LINES_LOCATIONS_API, LINES_ROUTES, LOCATIONS_API, authFetch } from '../../utils/api';

@@ -65,20 +65,16 @@ const rasterStyle = (tiles, attribution = OSM_ATTRIBUTION) => ({
     layers: [{ id: 'basemap', type: 'raster', source: 'basemap' }],
 });
 
-const OSM_TILES = ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'];
-
 const cache = {};
 const memo = (key, build) => (cache[key] ??= build());
 
-export const getHomeStyle = (theme, retro) => {
-    if (retro) return memo('home-retro', () => rasterStyle(OSM_TILES));
+export const getHomeStyle = (theme) => {
     const flavor = theme === 'dark' ? 'dark' : 'light';
     return memo(`home-${flavor}`, () => vectorStyle(flavor));
 };
 
 // Intercity corridors leave the PMTiles extract, so they need a world-wide raster basemap.
-export const getCorridorStyle = (theme, retro) => {
-    if (retro) return memo('corridor-retro', () => rasterStyle(OSM_TILES));
+export const getCorridorStyle = (theme) => {
     if (theme === 'dark') {
         return memo('corridor-dark', () => rasterStyle(
             ['https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}.png'],

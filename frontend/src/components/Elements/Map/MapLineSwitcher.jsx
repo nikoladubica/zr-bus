@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import useStore from '../../../store/client/useStore';
 import { useScript } from '../../../context/ScriptContext.jsx';
-import { useRetro } from '../../../context/RetroContext.jsx';
 
 // Parses "Bagljaš – Centar": direction A → last segment, direction B → first segment
 const destLabel = (name, direction) => {
@@ -16,7 +15,6 @@ const MapLineSwitcher = () => {
     const activeLine = useStore((state) => state.activeLine);
     const filterLineById = useStore((state) => state.filterLineById);
     const { script } = useScript();
-    const { retro } = useRetro();
 
     const activeItem = data.find((item) =>
         item.some((d) => d.line_id === activeLine),
@@ -32,9 +30,9 @@ const MapLineSwitcher = () => {
 
     return (
         <div className="flex flex-col gap-2">
-            <p className={retro ? 'win-label text-left' : 'text-xs font-medium text-left uppercase tracking-wide dark:text-white/40 text-gray-400'}>
+            <p className="text-xs font-medium text-left uppercase tracking-wide dark:text-white/40 text-gray-400">
                 {script === 'cyrillic' ? 'Линија: ' : 'Linija: '}
-                <span className={retro ? '' : 'dark:text-white text-black'}>
+                <span className="dark:text-white text-black">
                     {script === 'latin' ? activeItem?.[0]?.lat_name : activeItem?.[0]?.cyr_name}
                 </span>
             </p>
@@ -49,13 +47,9 @@ const MapLineSwitcher = () => {
                             key={line.line_id}
                             onClick={handleSelect(line.line_id)}
                             className={`flex items-center gap-1.5 shrink-0 transition-all select-none ${
-                                retro
-                                    ? isActive
-                                        ? 'win-btn pressed text-white'
-                                        : 'win-btn'
-                                    : isActive
-                                        ? 'text-white shadow-sm rounded-full px-3 py-2 text-sm font-semibold'
-                                        : 'dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 border dark:text-white text-gray-800 dark:hover:bg-white/10 hover:bg-black/10 rounded-full px-3 py-2 text-sm font-semibold'
+                                isActive
+                                    ? 'text-white shadow-sm rounded-full px-3 py-2 text-sm font-semibold'
+                                    : 'dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 border dark:text-white text-gray-800 dark:hover:bg-white/10 hover:bg-black/10 rounded-full px-3 py-2 text-sm font-semibold'
                             }`}
                             style={isActive ? { backgroundColor: line.hex_color } : {}}
                         >
@@ -83,13 +77,11 @@ const MapLineSwitcher = () => {
                                 key={dir.line_id}
                                 onClick={handleSelect(dir.line_id)}
                                 className={`flex items-center gap-1 shrink-0 select-none ${
-                                    retro
-                                        ? `win-btn text-xs ${isDirActive ? 'pressed' : ''}`
-                                        : `px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                                            isDirActive
-                                                ? 'text-white border-transparent'
-                                                : 'dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 dark:text-white/60 text-gray-500 dark:hover:bg-white/10 hover:bg-black/10'
-                                        }`
+                                    `px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                                        isDirActive
+                                            ? 'text-white border-transparent'
+                                            : 'dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 dark:text-white/60 text-gray-500 dark:hover:bg-white/10 hover:bg-black/10'
+                                    }`
                                 }`}
                                 style={isDirActive ? { backgroundColor: activeItem[0].hex_color } : {}}
                             >

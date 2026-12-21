@@ -3,7 +3,6 @@ import { useMap } from 'react-map-gl/maplibre';
 
 import { ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED } from './mapStyles';
 import useStore from '../../../store/client/useStore';
-import { useRetro } from '../../../context/RetroContext.jsx';
 import { useScript } from '../../../context/ScriptContext.jsx';
 
 const PITCH_3D = 55;
@@ -11,7 +10,6 @@ const MIN_3D_PITCH = 5;
 
 const MapCameraControls = () => {
     const { current: mapRef } = useMap();
-    const { retro } = useRetro();
     const { script } = useScript();
     const is3d = useStore((state) => state.mapIs3d);
     const setMapIs3d = useStore((state) => state.setMapIs3d);
@@ -91,15 +89,11 @@ const MapCameraControls = () => {
             onClick={() => mapRef?.getMap().easeTo({ bearing: 0, pitch: 0 })}
             title={label}
             aria-label={label}
-            className={`absolute right-3 bottom-[calc(26vh+0.75rem)] md:bottom-14 z-[3] select-none ${
-                retro
-                    ? 'win-btn w-10 h-10 p-0 flex items-center justify-center'
-                    : 'w-10 h-10 p-0 flex items-center justify-center rounded-full backdrop-blur-xl dark:bg-black/60 bg-white/90 border dark:border-white/15 border-black/10 shadow'
-            }`}
+            className="absolute right-3 bottom-[calc(26vh+0.75rem)] md:bottom-14 z-[3] select-none w-10 h-10 p-0 flex items-center justify-center rounded-full backdrop-blur-xl dark:bg-black/60 bg-white/90 border dark:border-white/15 border-black/10 shadow"
         >
             <svg ref={needleRef} viewBox="0 0 24 24" width="28" height="28" className="shrink-0" aria-hidden="true">
                 <path d="M12 2 L17.5 12 L6.5 12 Z" fill="#e53935" />
-                <path d="M12 22 L17.5 12 L6.5 12 Z" className={retro ? 'fill-[#808080]' : 'dark:fill-white/80 fill-gray-500'} />
+                <path d="M12 22 L17.5 12 L6.5 12 Z" className="dark:fill-white/80 fill-gray-500" />
             </svg>
         </button>
     );
