@@ -14,6 +14,8 @@ export const LOCATIONS_API = `${API_URL}/locations`;
 export const LINES_LOCATIONS_API = `${API_URL}/lines-locations`;
 export const DEPARTURES_API = `${API_URL}/lines-locations-departures`;
 
+export const TIMETABLE = `${API_URL}/timetable`;
+
 export const SURVEY_API = `${API_URL}/survey`;
 
 export const INTERCITY_LINES_API = `${API_URL}/lines/intercity`;

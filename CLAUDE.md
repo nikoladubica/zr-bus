@@ -63,6 +63,7 @@ Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_As
 | GET | /lines-routes | All route geometries |
 | GET | /lines-routes/:lineId | Route geometry for a specific line |
 | GET | /lines-locations-departures | All departures (relations incomplete) |
+| GET | /timetable?day=workday\|saturday\|sunday | Compact city-line timetable: per line variant, ordered `[location_id, [minutes]]`; cached 10 min |
 
 ## Frontend State (Zustand)
 
