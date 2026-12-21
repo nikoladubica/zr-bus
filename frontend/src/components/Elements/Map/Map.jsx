@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import MapGL, { AttributionControl, Marker, ScaleControl } from 'react-map-gl/maplibre';
+import MapGL, { AttributionControl, ScaleControl } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import MapCameraControls from './MapCameraControls';
@@ -9,7 +9,6 @@ import MapLabels from './MapLabels';
 import MapNetworkLayers, { HIT_LAYER_ID, STOPS_LAYER_ID } from './MapNetworkLayers';
 import MapUserLayer from './MapUserLayer';
 import { getHomeStyle, maplibregl, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED, TILES_BOUNDS } from './mapStyles';
-import { getClosestStation } from '../../../utils/helpers';
 import { buildSampleJourney } from '../../../utils/sampleJourney';
 import { position } from '../../../utils/enums';
 import useMapNetwork from '../../../hooks/useMapNetwork';
@@ -22,9 +21,6 @@ const Map = ({ onStopClick, onLineClick }) => {
     const { t } = useLanguage();
     const { theme } = useTheme();
     const data = useStore((state) => state.data);
-    const line = useStore((state) => state.line);
-    const linesLocations = useStore((state) => state.linesLocations);
-    const currentLocation = useStore((state) => state.currentLocation);
     const mapCenter = useStore((state) => state.mapCenter);
     const mapZoom = useStore((state) => state.mapZoom);
     const fetchLines = useStore((state) => state.fetchLines);
@@ -38,7 +34,6 @@ const Map = ({ onStopClick, onLineClick }) => {
 
     const mapRef = useRef(null);
     const [cursor, setCursor] = useState('');
-    const lineColor = line?.hex_color || '#404040';
     const hasCenter = mapCenter?.lat != null && mapCenter?.lng != null;
 
     useEffect(() => {
@@ -77,11 +72,6 @@ const Map = ({ onStopClick, onLineClick }) => {
     const setMapView = useStore((state) => state.setMapView);
     const isDesktop = useMediaQuery('(min-width: 1024px)');
     const [hoverStopId, setHoverStopId] = useState(null);
-
-    const closestStation = useMemo(
-        () => (mode === 'nearby' ? getClosestStation(linesLocations, currentLocation) : null),
-        [mode, linesLocations, currentLocation],
-    );
 
     const selected = mode === 'line' ? selectedLine : null;
 
@@ -200,19 +190,6 @@ const Map = ({ onStopClick, onLineClick }) => {
                     tooltip={hoverStopId != null ? stopsById.get(hoverStopId) : null}
                     colors={network.colors}
                 />
-
-                {closestStation?.coords?.[0] != null && closestStation?.coords?.[1] != null && (
-                    <Marker
-                        longitude={Number(closestStation.coords[1])}
-                        latitude={Number(closestStation.coords[0])}
-                        style={{ pointerEvents: 'none' }}
-                    >
-                        <div
-                            className="map-pulse w-6 h-6 rounded-full"
-                            style={{ backgroundColor: `color-mix(in srgb, ${lineColor} 30%, transparent)` }}
-                        />
-                    </Marker>
-                )}
 
                 <MapUserLayer stopsById={stopsById} />
             </MapGL>

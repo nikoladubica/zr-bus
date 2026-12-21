@@ -1,4 +1,4 @@
-import { LINES_ROUTES, LINES_LOCATIONS, LINES_LOCATIONS_DEPARTURES } from '../../utils/api';
+import { LINES_ROUTES, LINES_LOCATIONS, LINES_LOCATIONS_DEPARTURES, TIMETABLE } from '../../utils/api';
 import { position } from '../../utils/enums';
 import { getClosestStop, todayDayType, findDirectRoutes } from '../../utils/helpers';
 
@@ -51,6 +51,8 @@ const createLineSlice = (set, get) => ({
     mapInsets: { top: 0, right: 0, bottom: 0, left: 0 },
     mapView: DEFAULT_MAP_VIEW,
     mapFit: null,
+    timetables: {},
+    timetableStatus: {},
     allLinesLocations: [],
     closestStopInfo: null,
     closestStopDepartures: [],
@@ -70,6 +72,23 @@ const createLineSlice = (set, get) => ({
         const current = get().mapInsets;
         if (['top', 'right', 'bottom', 'left'].every((side) => current[side] === insets[side])) return;
         set({ mapInsets: insets });
+    },
+
+    fetchTimetable: async (day) => {
+        const status = get().timetableStatus[day];
+        if (status === 'loading' || status === 'ready') return;
+        set((state) => ({ timetableStatus: { ...state.timetableStatus, [day]: 'loading' } }));
+        try {
+            const response = await fetch(`${TIMETABLE}?day=${day}`);
+            if (!response.ok) throw new Error(response.status);
+            const data = await response.json();
+            set((state) => ({
+                timetables: { ...state.timetables, [day]: data },
+                timetableStatus: { ...state.timetableStatus, [day]: 'ready' },
+            }));
+        } catch {
+            set((state) => ({ timetableStatus: { ...state.timetableStatus, [day]: 'error' } }));
+        }
     },
 
     setMapView: (patch) => {
@@ -269,23 +288,11 @@ const createLineSlice = (set, get) => ({
             set({ departures: [], selectedStopId: locationId });
         }
     },
-    fetchStopDepartures: async (locationId) => {
-        const { allLinesLocations } = get();
-        const entries = allLinesLocations.filter((e) => e.locations?.id === locationId);
-        if (!entries.length) return;
-        set({ selectedStopId: locationId, departures: [], sheetSnap: 'half' });
-        try {
-            const results = await Promise.all(
-                entries.map((e) =>
-                    fetch(`${LINES_LOCATIONS_DEPARTURES}/${e.id}`).then((r) => r.json()),
-                ),
-            );
-            set({ departures: results });
-        } catch {
-            set({ departures: [] });
-        }
+    fetchStopDepartures: (locationId) => {
+        const { sheetSnap } = get();
+        set({ selectedStopId: locationId, sheetSnap: sheetSnap === 'peek' ? 'half' : sheetSnap });
     },
-    clearSelectedStop: () => set({ departures: [], selectedStopId: null, sheetSnap: 'peek' }),
+    clearSelectedStop: () => set({ selectedStopId: null }),
 
     planTrip: async () => {
         const { tripFrom, tripTo, allLinesLocations, currentLocation } = get();
@@ -433,6 +440,11 @@ const createLineSlice = (set, get) => ({
         }
     },
     getCurrentLocation: () => {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+            set({ geoError: 'Lokacija nije dostupna.' });
+            return;
+        }
+        set({ geoError: null });
         navigator.geolocation.getCurrentPosition(
             (position) => {
                 set({
@@ -455,6 +467,7 @@ const createLineSlice = (set, get) => ({
                 };
                 set({ geoError: messages[err.code] ?? 'Greška pri određivanju lokacije.' });
             },
+            { timeout: 10000, maximumAge: 60000 },
         );
     },
     getCurrentLocationWithRecenter: () => {

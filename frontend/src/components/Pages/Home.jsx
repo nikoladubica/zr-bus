@@ -1,6 +1,8 @@
 import PageHead from '../Elements/PageHead';
+import BlizuHome from '../Elements/Blizu/BlizuHome';
 import HomeSheetContent from '../Elements/HomeSheetContent';
 import useLanguage from '../../hooks/useLanguage';
+import useMediaQuery from '../../hooks/useMediaQuery';
 
 const HOME_JSON_LD = {
     '@context': 'https://schema.org',
@@ -35,6 +37,7 @@ const HOME_JSON_LD = {
 
 const Home = () => {
     const { t } = useLanguage();
+    const isDesktop = useMediaQuery('(min-width: 1024px)');
 
     return (
         <>
@@ -45,7 +48,7 @@ const Home = () => {
                 jsonLd={HOME_JSON_LD}
             />
             <h1 className="sr-only">ZR Bus — {t('home.title')}</h1>
-            <HomeSheetContent />
+            {isDesktop ? <HomeSheetContent /> : <BlizuHome />}
         </>
     );
 };
