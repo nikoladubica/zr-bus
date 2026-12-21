@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import MapGL, { AttributionControl, Layer, Source } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
+import MapCameraControls from './MapCameraControls';
 import { getCorridorStyle, maplibregl } from './mapStyles';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { useRetro } from '../../../context/RetroContext.jsx';
@@ -65,6 +66,7 @@ const CorridorMap = ({ lines, stopsByLine, activeLineId }) => {
             attributionControl={false}
         >
             <AttributionControl compact position="bottom-right" />
+            <MapCameraControls />
 
             {routeGeoJson && (
                 <Source id="corridor-route" type="geojson" data={routeGeoJson}>

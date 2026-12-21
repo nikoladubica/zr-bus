@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapGL, { AttributionControl, Layer, Marker, Source } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
+import MapCameraControls from './MapCameraControls';
 import { getHomeStyle, maplibregl, TILES_BOUNDS } from './mapStyles';
 import { getClosestStation } from '../../../utils/helpers';
 import { position } from '../../../utils/enums';
@@ -11,7 +12,6 @@ import { useTheme } from '../../../context/ThemeContext.jsx';
 import { useRetro } from '../../../context/RetroContext.jsx';
 
 const STOPS_LAYER_ID = 'stops';
-const STOP_PITCH = 55;
 
 const Map = () => {
     const { script } = useScript();
@@ -61,7 +61,6 @@ const Map = () => {
         map.flyTo({
             center: [Number(mapCenter.lng), Number(mapCenter.lat)],
             zoom: mapZoom,
-            pitch: mapZoom >= 16 ? STOP_PITCH : map.getPitch(),
             essential: true,
         });
     }, [mapCenter, mapZoom]);
@@ -133,10 +132,6 @@ const Map = () => {
         if (locationId != null) fetchStopDepartures(locationId);
     }, [fetchStopDepartures]);
 
-    const resetCamera = useCallback(() => {
-        mapRef.current?.easeTo({ pitch: 0, bearing: 0 });
-    }, []);
-
     if (isLoading && data.length === 0) {
         return (
             <div className="w-full h-full flex items-center justify-center dark:bg-white/5 bg-black/5">
@@ -185,6 +180,7 @@ const Map = () => {
                 onClick={handleClick}
             >
                 <AttributionControl compact position="top-right" />
+                <MapCameraControls />
 
                 {routeGeoJson && (
                     <Source id="route" type="geojson" data={routeGeoJson}>
@@ -222,20 +218,6 @@ const Map = () => {
                     </Marker>
                 )}
             </MapGL>
-
-            <button
-                type="button"
-                onClick={resetCamera}
-                title={isCyrillic ? 'Север горе / 2D' : 'Sever gore / 2D'}
-                aria-label={isCyrillic ? 'Врати поглед на север и 2D' : 'Vrati pogled na sever i 2D'}
-                className={`absolute right-3 top-1/2 -translate-y-1/2 z-[500] select-none ${
-                    retro
-                        ? 'win-btn text-xs'
-                        : 'w-9 h-9 p-0 flex items-center justify-center rounded-full text-[11px] font-bold backdrop-blur-xl dark:bg-black/60 bg-white/80 border dark:border-white/15 border-black/10 dark:text-white/80 text-gray-700 shadow'
-                }`}
-            >
-                2D
-            </button>
 
             {geoError && (
                 <div className="absolute bottom-4 right-4 z-[1000] px-3 py-1.5 rounded-full dark:bg-black/70 bg-white/80 backdrop-blur-xl border dark:border-white/10 border-black/10 shadow text-xs dark:text-white/60 text-gray-500">

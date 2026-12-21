@@ -2,11 +2,14 @@ import { useEffect, useRef } from 'react';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { useScript } from '../../../context/ScriptContext.jsx';
 import { useRetro } from '../../../context/RetroContext.jsx';
+import useStore from '../../../store/client/useStore';
 
 const SettingsPopover = ({ onClose }) => {
     const { theme, toggleTheme } = useTheme();
     const { script, toggleScript } = useScript();
     const { retro, toggleRetro } = useRetro();
+    const is3d = useStore((state) => state.mapIs3d);
+    const setMapIs3d = useStore((state) => state.setMapIs3d);
     const ref = useRef(null);
 
     useEffect(() => {
@@ -71,6 +74,23 @@ const SettingsPopover = ({ onClose }) => {
                     onClick={toggleRetro}
                 >
                     {retro ? '🖥' : 'XP'}
+                </button>
+            </div>
+
+            <div className={retro ? 'border-t border-[#808080]' : 'border-t dark:border-white/10 border-black/10'} />
+
+            <div className="flex items-center justify-between px-3 py-2">
+                <span className={retro ? 'win-label' : 'text-sm dark:text-white text-gray-800'}>
+                    {is3d ? '3D prikaz' : '2D prikaz'}
+                </span>
+                <button
+                    className={retro
+                        ? 'win-btn'
+                        : 'h-9 px-2.5 flex items-center justify-center rounded-xl dark:hover:bg-white/10 hover:bg-black/5 transition-colors dark:text-white text-gray-800 text-sm font-medium'
+                    }
+                    onClick={() => setMapIs3d(!is3d)}
+                >
+                    {is3d ? '2D' : '3D'}
                 </button>
             </div>
         </div>
