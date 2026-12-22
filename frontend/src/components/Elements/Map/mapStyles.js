@@ -23,8 +23,8 @@ const PROTOMAPS_ATTRIBUTION = `<a href="https://protomaps.com" target="_blank" r
 const ASSETS = 'https://protomaps.github.io/basemaps-assets';
 
 export const MAP_COLORS = {
-    light: { surface: '#ffffff', ink: '#0e1726', ink3: '#8a94a6', accent: '#2f5bff', casing: '#ffffff' },
-    dark: { surface: '#131a2b', ink: '#eef2f8', ink3: '#6d778c', accent: '#7391ff', casing: '#131a2b' },
+    light: { surface: '#ffffff', ink: '#0e1726', ink3: '#5f697d', accent: '#2f5bff', casing: '#ffffff' },
+    dark: { surface: '#131a2b', ink: '#eef2f8', ink3: '#8590a6', accent: '#7391ff', casing: '#131a2b' },
 };
 
 const mute = (colors) => Object.fromEntries(
@@ -45,7 +45,7 @@ const LIGHT_TUNING = mute({
     'bridges_other bridges_minor bridges_link bridges_major bridges_highway': '#ffffff',
     'railway': '#d5dae3',
     'boundaries': '#cdd3de',
-    'roads_label_minor roads_label_major ocean_label subplace_label city_label state_label country_label address_label pois': '#8a94a6',
+    'roads_label_minor roads_label_major ocean_label subplace_label city_label state_label country_label address_label pois': '#5f697d',
     'roads_label_minor_halo roads_label_major_halo subplace_label_halo city_label_halo state_label_halo address_label_halo': '#eef1f5',
 });
 
@@ -64,7 +64,7 @@ const DARK_TUNING = mute({
     'bridges_other bridges_minor bridges_link bridges_major bridges_highway': '#222c45',
     'railway': '#263050',
     'boundaries': '#2a3452',
-    'roads_label_minor roads_label_major ocean_label subplace_label city_label state_label country_label address_label pois': '#6d778c',
+    'roads_label_minor roads_label_major ocean_label subplace_label city_label state_label country_label address_label pois': '#8590a6',
     'roads_label_minor_halo roads_label_major_halo subplace_label_halo city_label_halo state_label_halo address_label_halo': '#0e1424',
 });
 

@@ -8,13 +8,14 @@
     --surface-3: #e8ecf2;
     --ink: #0e1726;
     --ink-2: #4a5568;
-    --ink-3: #8a94a6;
+    --ink-3: #5f697d;
     --hair: #e4e8ee;
     --accent: #2f5bff;
     --accent-ink: #ffffff;
     --accent-soft: #eaf0ff;
-    --soon: #e8590c;
-    --ok: #12a150;
+    --focus: #2f5bff;
+    --soon: #c2410c;
+    --ok: #0d7a3c;
     --bad: #d92d20;
     --hero: #0e1726;
     --hero-ink: #ffffff;
@@ -29,11 +30,12 @@
     --surface-3: #222b42;
     --ink: #eef2f8;
     --ink-2: #aab3c5;
-    --ink-3: #6d778c;
+    --ink-3: #8590a6;
     --hair: #242d43;
     --accent: #7391ff;
     --accent-ink: #0a0f1c;
     --accent-soft: #1c2648;
+    --focus: #9fb4ff;
     --soon: #ff8a4c;
     --ok: #3dd68c;
     --bad: #ff6b6b;
@@ -142,31 +144,22 @@ h1 {
     button:hover {
         border-color: #646cff;
     }
-    button:focus,
-    button:focus-visible {
-        outline: 4px auto -webkit-focus-ring-color;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
-}
-
-.button-look {
-    border-radius: 8px;
-    border: 1px solid transparent;
-    padding: 0.6em 1.2em;
-    font-size: 1em;
-    font-weight: 500;
-    font-family: inherit;
-    /* background-color: #1a1a1a; */
-    cursor: pointer;
-    transition: border-color 0.25s;
-
-    @apply dark:bg-[#333333] bg-slate-100;
-}
-.button-look:hover {
-    border-color: #646cff;
-}
-.button-look:focus,
-.button-look:focus-visible {
-    outline: 4px auto -webkit-focus-ring-color;
 }
 
 .zr-popup {

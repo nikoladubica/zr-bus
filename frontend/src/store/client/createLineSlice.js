@@ -28,10 +28,7 @@ const timetableRequests = new Map();
 let plannerCache = { timetable: null, locations: null, planner: null };
 
 const createLineSlice = (set, get) => ({
-    activeLine: 1,
-    line: null,
     data: [],
-    linesLocations: [],
     selectedStopId: null,
     stopPopup: null,
     isLoading: false,
@@ -147,8 +144,6 @@ const createLineSlice = (set, get) => ({
     isFavourite: (locationId) => get().favourites.includes(locationId),
 
     snapSheetTo: (snap) => set({ sheetSnap: snap }),
-    updateActiveLine: (newId) => set({ activeLine: newId }),
-    resetActiveLine: () => set({ activeLine: 1 }),
 
     fetchAllLinesLocations: async () => {
         try {
@@ -253,33 +248,6 @@ const createLineSlice = (set, get) => ({
         set({ stopPopup: null });
     },
 
-    fetchLinesLocations: async (lineId) => {
-        const fullUrl = `${LINES_LOCATIONS}/${lineId}`;
-        set({ isLoading: true, error: null });
-        try {
-            const response = await fetch(fullUrl);
-            if (!response.ok) throw new Error(response.status);
-            const printable = await response.json();
-
-            set({ linesLocations: printable, isLoading: false });
-        } catch {
-            set({ error: 'Nije moguće učitati stanice. Proverite konekciju.', isLoading: false });
-        }
-    },
-    filterLineById: (id) => {
-        const { data, fetchLinesLocations } = get();
-
-        if (data?.length > 0) {
-            const flatData = data.flatMap((it) => it);
-            const filtered = flatData.find(
-                (item) => parseInt(item?.line_id) === parseInt(id),
-            );
-
-            set({ activeLine: id, line: filtered || null });
-
-            fetchLinesLocations(filtered?.line_id);
-        }
-    },
     getCurrentLocation: () => {
         if (typeof navigator === 'undefined' || !navigator.geolocation) {
             set({ geoError: 'Lokacija nije dostupna.' });

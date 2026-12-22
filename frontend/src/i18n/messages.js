@@ -47,6 +47,10 @@ const messages = {
     'shell.themeToDark': { lat: 'Prebaci na tamnu temu', en: 'Switch to dark theme' },
     'shell.building3d': { lat: '3D grad je u izradi…', en: 'The 3D city is a work in progress…' },
     'shell.sheetHandle': { lat: 'Promeni visinu panela', en: 'Resize panel' },
+    'shell.sheetLabel': { lat: 'Panel sa sadržajem', en: 'Content panel' },
+    'shell.sheetPeek': { lat: 'Panel je sklopljen', en: 'Panel collapsed' },
+    'shell.sheetHalf': { lat: 'Panel je napola otvoren', en: 'Panel half open' },
+    'shell.sheetFull': { lat: 'Panel je potpuno otvoren', en: 'Panel fully open' },
     'shell.viewMode': { lat: 'Prikaz mape', en: 'Map view' },
     'shell.zoomIn': { lat: 'Približi', en: 'Zoom in' },
     'shell.zoomOut': { lat: 'Udalji', en: 'Zoom out' },
@@ -205,6 +209,7 @@ const messages = {
     'timetable.empty': { lat: 'Izaberite liniju da vidite red vožnje.', en: 'Choose a line to see its timetable.' },
 
     'map.line': { lat: 'Linija', en: 'Line' },
+    'map.canvasLabel': { lat: 'Mapa autobuskih linija i stanica u Zrenjaninu. Isti sadržaj je dostupan u panelu.', en: 'Map of bus lines and stops in Zrenjanin. The same content is available in the panel.' },
     'map.lineCount': { lat: '{n} lin.', en: '{n} lines' },
     'map.northUp': { lat: 'Sever gore, 2D prikaz', en: 'North up, 2D view' },
 

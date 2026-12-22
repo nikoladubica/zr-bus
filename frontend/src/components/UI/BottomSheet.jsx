@@ -5,6 +5,7 @@ import useLanguage from '../../hooks/useLanguage';
 const PEEK_VISIBLE = 112;
 const HALF_RATIO = 0.43;
 const TAP_SLOP = 6;
+const SNAP_ORDER = ['peek', 'half', 'full'];
 
 const BottomSheet = ({
     children,
@@ -81,9 +82,38 @@ const BottomSheet = ({
         if (e.detail === 0) toggle();
     };
 
+    const stepSnap = useCallback(
+        (direction) => {
+            const index = SNAP_ORDER.indexOf(snapTo);
+            const next = SNAP_ORDER[Math.max(0, Math.min(SNAP_ORDER.length - 1, index + direction))];
+            if (next !== snapTo) onSnapChange?.(next);
+        },
+        [snapTo, onSnapChange],
+    );
+
+    const onHandleKeyDown = (e) => {
+        if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            stepSnap(1);
+        } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            stepSnap(-1);
+        }
+    };
+
+    const onSheetKeyDown = (e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented || snapTo !== 'full') return;
+        e.preventDefault();
+        onSnapChange?.('half');
+    };
+
     return (
         <>
             <div
+                role="dialog"
+                aria-modal="false"
+                aria-label={t('shell.sheetLabel')}
+                onKeyDown={onSheetKeyDown}
                 className={`fixed left-0 right-0 bottom-0 z-[600] flex flex-col bg-surface rounded-t-sheet shadow-[0_-6px_28px_rgba(14,23,38,0.14)] ${className}`}
                 style={{
                     top,
@@ -93,6 +123,8 @@ const BottomSheet = ({
                 <button
                     type="button"
                     aria-label={t('shell.sheetHandle')}
+                    aria-expanded={snapTo !== 'peek'}
+                    onKeyDown={onHandleKeyDown}
                     onPointerDown={onPointerDown}
                     onPointerMove={onPointerMove}
                     onPointerUp={onPointerUp}
@@ -102,6 +134,7 @@ const BottomSheet = ({
                 >
                     <span className="w-10 h-[5px] rounded-full bg-surface-3" />
                 </button>
+                <span role="status" className="sr-only">{t(`shell.sheet${snapTo === 'full' ? 'Full' : snapTo === 'half' ? 'Half' : 'Peek'}`)}</span>
 
                 <div
                     className="flex-1 min-h-0 overflow-y-auto overscroll-contain"

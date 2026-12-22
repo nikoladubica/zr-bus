@@ -304,7 +304,14 @@ const PlannerView = () => {
     };
 
     return (
-        <div className="px-4 pt-0.5 pb-8">
+        <div
+            className="px-4 pt-0.5 pb-8"
+            onKeyDown={(event) => {
+                if (event.key !== 'Escape' || !timeOpen) return;
+                event.preventDefault();
+                setTimeOpen(false);
+            }}
+        >
             {isDesktop && <Eyebrow>{t('planner.eyebrow')}</Eyebrow>}
             <h1 className="mt-0 mb-3.5 text-[25px]! leading-[1.1] font-extrabold tracking-[-0.025em] text-ink">
                 {to ? t('planner.headingHow') : t('planner.headingWhere')}

@@ -18,8 +18,6 @@ export const TIMETABLE = `${API_URL}/timetable`;
 
 export const SURVEY_API = `${API_URL}/survey`;
 
-export const INTERCITY_LINES_API = `${API_URL}/lines/intercity`;
-
 export const authFetch = (url, options = {}) => {
     const token = localStorage.getItem('auth_token');
     return fetch(url, {

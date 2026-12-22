@@ -14,6 +14,7 @@ const Saved = () => {
                 title="Sačuvano — ZR Bus, gradski prevoz Zrenjanin"
                 description="Sačuvane stanice i mesta za brz pristup polascima u Zrenjaninu."
                 canonical="/sacuvano"
+                noindex
             />
             <div className="px-4 pt-0.5 pb-8">
                 <h1 className="m-0 text-[27px]! leading-[1.1] font-extrabold tracking-[-0.025em] text-ink">{t('nav.saved')}</h1>

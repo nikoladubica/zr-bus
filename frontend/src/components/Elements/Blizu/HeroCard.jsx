@@ -49,6 +49,8 @@ const HeroCard = ({ departure, walk, showLeave, fromLabel, nameOf, onGo }) => {
                 </div>
                 <div className="text-right">
                     <div
+                        aria-live="polite"
+                        aria-atomic="true"
                         className={`tnum text-[46px] leading-none font-[850] tracking-[-0.045em] ${
                             until <= 0 ? 'animate-soft-blink' : ''
                         }`}

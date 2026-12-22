@@ -46,7 +46,6 @@ const MapFit = ({ stops }) => {
         map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], {
             padding: clampPadding(useStore.getState().mapInsets, canvas.clientWidth, canvas.clientHeight),
             maxZoom: 17,
-            essential: true,
         });
         // Only a new request should move the camera, not stop-list refreshes.
         // eslint-disable-next-line react-hooks/exhaustive-deps

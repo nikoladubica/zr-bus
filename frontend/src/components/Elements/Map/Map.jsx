@@ -26,7 +26,6 @@ const Map = ({ onStopClick, onLineClick }) => {
     const mapCenter = useStore((state) => state.mapCenter);
     const mapZoom = useStore((state) => state.mapZoom);
     const fetchLines = useStore((state) => state.fetchLines);
-    const filterLineById = useStore((state) => state.filterLineById);
     const getCurrentLocation = useStore((state) => state.getCurrentLocation);
     const fetchStopDepartures = useStore((state) => state.fetchStopDepartures);
     const isLoading = useStore((state) => state.isLoading);
@@ -50,10 +49,6 @@ const Map = ({ onStopClick, onLineClick }) => {
     }, [getCurrentLocation]);
 
     useEffect(() => {
-        filterLineById(1);
-    }, [data, filterLineById]);
-
-    useEffect(() => {
         fetchAllLinesLocations();
     }, [fetchAllLinesLocations]);
 
@@ -64,9 +59,13 @@ const Map = ({ onStopClick, onLineClick }) => {
             center: [Number(mapCenter.lng), Number(mapCenter.lat)],
             zoom: mapZoom,
             padding: useStore.getState().mapInsets,
-            essential: true,
         });
     }, [mapCenter, mapZoom]);
+
+    const handleLoad = useCallback(
+        (event) => event.target.getCanvas().setAttribute('aria-label', t('map.canvasLabel')),
+        [t],
+    );
 
     const network = useMapNetwork();
     const { stops, stopsById } = network;
@@ -192,6 +191,7 @@ const Map = ({ onStopClick, onLineClick }) => {
                 onMouseMove={handleMouseMove}
                 onMouseLeave={handleMouseLeave}
                 onClick={handleClick}
+                onLoad={handleLoad}
             >
                 <AttributionControl compact position="top-right" />
                 <ScaleControl unit="metric" position="bottom-right" />
@@ -212,7 +212,7 @@ const Map = ({ onStopClick, onLineClick }) => {
             </MapGL>
 
             {geoError && (
-                <div className="absolute bottom-4 right-4 z-[1000] px-3 py-1.5 rounded-full dark:bg-black/70 bg-white/80 backdrop-blur-xl border dark:border-white/10 border-black/10 shadow text-xs dark:text-white/60 text-gray-500">
+                <div role="status" className="absolute bottom-4 right-4 z-[1000] px-3 py-1.5 rounded-full bg-surface border border-hair shadow-pop-sm text-xs font-semibold text-ink-2">
                     ⚠ {geoError}
                 </div>
             )}
