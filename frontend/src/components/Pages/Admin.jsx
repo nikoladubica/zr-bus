@@ -14,10 +14,12 @@ import {
     OFF_ROUTE_M,
     applyStopReroute,
     chunkWaypoints,
+    findStopStubs,
     joinChunks,
     matchStopsToRoute,
     orderedStops,
     planStopReroute,
+    routeGuideWaypoints,
     stopsToWaypoints,
 } from '../../utils/routeStops';
 import useStore from '../../store/client/useStore';
@@ -217,6 +219,7 @@ const LinesTab = () => {
 
 const STOP_COLOR = '#2255cc';
 const STOP_OFF_COLOR = '#e67e22';
+const STOP_STUB_COLOR = '#c0392b';
 
 const fmtMeters = (m) => (m == null ? '—' : `${Math.round(m)} m`);
 
@@ -235,6 +238,19 @@ const generatePath = async (waypoints) => {
     return joinChunks(paths);
 };
 
+// Route legs one after another (a leg ends where the bus turns around) and join them.
+const generateLegs = async (legs) => {
+    const paths = [];
+    for (const leg of legs) if (leg.length >= 2) paths.push(await generatePath(leg));
+    if (!paths.length) throw new Error('Premalo tačaka za rutu.');
+    return joinChunks(paths);
+};
+
+// Whole route through every stop. With an existing route, follow its streets (guide points)
+// so the router does not pick its own shortcuts between stops.
+const generateThroughStops = (stops, guideCoords) =>
+    generateLegs(guideCoords?.length >= 2 ? routeGuideWaypoints(guideCoords, stops) : [stopsToWaypoints(stops)]);
+
 // Re-route only the part of the route around the given stop positions (indexes into
 // `stops`), keeping the rest of the hand-tuned geometry.
 const rerouteAtStops = async (coords, stops, indexes) => {
@@ -247,7 +263,7 @@ const rerouteAtStops = async (coords, stops, indexes) => {
         if (plan.anchorOffset > OFF_ROUTE_M) {
             warnings.push(`susedne stanice su ${fmtMeters(plan.anchorOffset)} od stare rute`);
         }
-        current = applyStopReroute(current, plan, await generatePath(plan.waypoints));
+        current = applyStopReroute(current, plan, await generateLegs(plan.legs));
     }
     return { coords: current, warnings };
 };
@@ -255,28 +271,30 @@ const rerouteAtStops = async (coords, stops, indexes) => {
 const stopIndexes = (stops, locationId) =>
     stops.map((s, i) => (s.id === locationId ? i : -1)).filter((i) => i >= 0);
 
-const StopMarkers = ({ stops, matches, onReroute, busyIndex }) => (
+const StopMarkers = ({ stops, matches, stubs, onReroute, busyIndex }) => (
     <Pane name="admin-stops" style={{ zIndex: 640 }}>
         {stops.map((s, i) => {
             if (s.lat == null || s.lng == null) return null;
             const dist = matches?.[i]?.dist;
             const off = dist != null && dist > OFF_ROUTE_M;
+            const stub = stubs?.includes(i);
+            const status = stub ? ' — ruta ulazi i vraća se (slepi krak)' : off ? ' — van rute' : '';
             return (
                 <CircleMarker
                     key={s.assignmentId ?? i}
                     center={[s.lat, s.lng]}
                     radius={7}
                     bubblingMouseEvents={false}
-                    pathOptions={{ color: off ? STOP_OFF_COLOR : STOP_COLOR, weight: 3, fillColor: '#ffffff', fillOpacity: 1 }}
+                    pathOptions={{ color: stub ? STOP_STUB_COLOR : off ? STOP_OFF_COLOR : STOP_COLOR, weight: 3, fillColor: '#ffffff', fillOpacity: 1 }}
                 >
                     <Tooltip direction="top" offset={[0, -6]}>
-                        {i + 1}. {s.lat_name}{dist != null ? ` · ${fmtMeters(dist)} od rute` : ''}
+                        {i + 1}. {s.lat_name}{dist != null ? ` · ${fmtMeters(dist)} od rute` : ''}{status}
                     </Tooltip>
                     {onReroute && (
                         <Popup>
                             <div style={{ fontSize: 11, fontFamily: "Tahoma, 'MS Sans Serif', sans-serif" }}>
                                 <b>{i + 1}. {s.lat_name}</b>
-                                <div>{dist != null ? `${fmtMeters(dist)} od rute${off ? ' — van rute' : ''}` : 'Nema rute za poređenje'}</div>
+                                <div>{dist != null ? `${fmtMeters(dist)} od rute${status}` : 'Nema rute za poređenje'}</div>
                                 <button
                                     type="button"
                                     className={winBtn}
@@ -377,8 +395,10 @@ const StopRoutesModal = ({ stop, onClose }) => {
                 const old = it.route.route?.coordinates ?? [];
                 const res = mode === 'local'
                     ? await rerouteAtStops(old, it.stops, stopIndexes(it.stops, stop.id))
-                    : { coords: await generatePath(stopsToWaypoints(it.stops)), warnings: [] };
-                patch(it.key, { status: 'ready', result: res.coords, warnings: res.warnings });
+                    : { coords: await generateThroughStops(it.stops, old), warnings: [] };
+                const stubbed = findStopStubs(res.coords, it.stops).some((i) => it.stops[i].id === stop.id);
+                const warnings = stubbed ? [...res.warnings, 'ruta ulazi do stanice i vraća se — proveri ulice'] : res.warnings;
+                patch(it.key, { status: 'ready', result: res.coords, warnings });
             } catch (e) {
                 patch(it.key, { status: 'error', error: e.message });
             }
@@ -464,7 +484,7 @@ const StopRoutesModal = ({ stop, onClose }) => {
                         </label>
                         <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
                             <input type="radio" name="reroute-mode" checked={mode === 'full'} disabled={busy} onChange={() => changeMode('full')} />
-                            <span><b>Cela ruta kroz sve stanice</b> — pravi rutu iznova kroz sve stanice redom; ručne izmene rute se gube.</span>
+                            <span><b>Cela ruta kroz sve stanice</b> — pravi rutu iznova kroz sve stanice redom, prateći ulice postojeće rute.</span>
                         </label>
                     </div>
 
@@ -1146,6 +1166,7 @@ const RoutesTab = () => {
     const [lineStops, setLineStops] = useState([]);
     const [showStops, setShowStops] = useState(true);
     const [stopBusy, setStopBusy] = useState(null);
+    const [followRoute, setFollowRoute] = useState(true);
 
     useEffect(() => {
         fetch(LINES_API).then((r) => r.json()).then(setLines).catch(() => {});
@@ -1189,6 +1210,29 @@ const RoutesTab = () => {
     }, [mode, appendPoint]);
 
     const reversePoints = () => setPoints((p) => [...p].reverse());
+
+    // Load a route from a GeoJSON file (LineString, Feature or FeatureCollection) into the editor.
+    const handleImportGeoJson = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+            const json = JSON.parse(await file.text());
+            const geometries = json.type === 'FeatureCollection'
+                ? json.features.map((f) => f.geometry)
+                : [json.type === 'Feature' ? json.geometry : json];
+            const line = geometries.find((g) => g?.type === 'LineString');
+            const coords = line?.coordinates?.filter((c) => Number.isFinite(c?.[0]) && Number.isFinite(c?.[1]));
+            if (!coords || coords.length < 2) throw new Error('fajl nema LineString sa bar dve tačke');
+            if (points.length && !window.confirm('Zameniti trenutne tačke rutom iz fajla?')) return;
+            setPoints(coords.map(([lng, lat]) => ({ lat, lng })));
+            if (!saveTarget && existing.length === 1) setSaveTarget(String(existing[0].id));
+            setMode('edit');
+            addToast(`Učitano ${coords.length} tačaka. Proveri pa sačuvaj.`, 'success');
+        } catch (err) {
+            addToast(`Greška pri uvozu: ${err.message}`, 'error');
+        }
+    };
 
     // Load another line's saved route into the editor as new points (e.g. to build the
     // opposite direction: copy from direction A, then reverse, then save as a new route).
@@ -1235,6 +1279,10 @@ const RoutesTab = () => {
         [baseRoute, lineStops],
     );
     const offRouteCount = stopMatches?.filter((m) => m && m.dist > OFF_ROUTE_M).length ?? 0;
+    const stopStubs = useMemo(
+        () => (baseRoute ? findStopStubs(baseRoute.coords, lineStops) : []),
+        [baseRoute, lineStops],
+    );
 
     const handleRerouteStop = async (index) => {
         if (!baseRoute) {
@@ -1256,16 +1304,20 @@ const RoutesTab = () => {
     };
 
     const handleGenerateFromStops = async () => {
-        const waypoints = stopsToWaypoints(lineStops);
-        if (waypoints.length < 2) { addToast('Linija nema bar dve stanice sa koordinatama.', 'error'); return; }
+        const stopCount = stopsToWaypoints(lineStops).length;
+        if (stopCount < 2) { addToast('Linija nema bar dve stanice sa koordinatama.', 'error'); return; }
         if (points.length && !window.confirm('Zameniti trenutne tačke rutom kroz sve stanice?')) return;
+        const guide = followRoute ? baseRoute?.coords : null;
         setSnapping(true);
         try {
-            const path = await generatePath(waypoints);
+            const path = await generateThroughStops(lineStops, guide);
             setPoints(path.map(([lng, lat]) => ({ lat, lng })));
             if (!saveTarget && existing.length === 1) setSaveTarget(String(existing[0].id));
             setMode('edit');
-            addToast(`Ruta generisana kroz ${waypoints.length} stanica. Proveri pa sačuvaj.`, 'success');
+            const stubs = findStopStubs(path, lineStops).length;
+            const how = guide ? 'prateći postojeću rutu' : 'najkraćim putem';
+            if (stubs) addToast(`Ruta generisana (${how}), ali kod ${stubs} stanica ulazi i vraća se — crveni krugovi.`, 'error');
+            else addToast(`Ruta generisana kroz ${stopCount} stanica (${how}). Proveri pa sačuvaj.`, 'success');
         } catch (e) {
             addToast(`Greška: ${e.message}`, 'error');
         }
@@ -1359,9 +1411,21 @@ const RoutesTab = () => {
                     >
                         🚏 Generiši iz stanica
                     </button>
+                    <label
+                        style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4 }}
+                        title="Ruta ide istim ulicama kao trenutna (nacrtana ili sačuvana); menja se samo oko pomerenih stanica. Isključi za najkraći put između stanica."
+                    >
+                        <input type="checkbox" checked={followRoute} disabled={!baseRoute} onChange={(e) => setFollowRoute(e.target.checked)} />
+                        prati postojeću rutu
+                    </label>
                     {offRouteCount > 0 && (
                         <span style={{ fontSize: 11, color: '#b35900', fontWeight: 'bold' }}>
                             ⚠ Van rute (&gt; {OFF_ROUTE_M} m): {offRouteCount} — klikni narandžastu stanicu
+                        </span>
+                    )}
+                    {stopStubs.length > 0 && (
+                        <span style={{ fontSize: 11, color: '#a00000', fontWeight: 'bold' }}>
+                            ⚠ Slepi krak kod stanica: {stopStubs.map((i) => i + 1).join(', ')} — ruta ulazi do stanice i vraća se
                         </span>
                     )}
                 </div>
@@ -1381,7 +1445,9 @@ const RoutesTab = () => {
             <p style={{ fontSize: 11, margin: 0, opacity: 0.75 }}>
                 Postavi par tačaka pa <b>Generiši rutu</b> da prati puteve — zatim po potrebi doradi tačke.
                 Ili je nacrtaj ručno (prave linije) i sačuvaj bez generisanja.
-                Krugovi su stanice linije (narandžasti = van rute): klik na stanicu = provedi rutu kroz nju.
+                Krugovi su stanice linije (narandžasti = van rute, crveni = ruta ulazi do stanice i vraća se):
+                klik na stanicu = provedi rutu kroz nju. „Generiši iz stanica” prati ulice trenutne rute — nacrtaj
+                grubo kojim ulicama ide autobus, pa generiši.
             </p>
 
             <div style={{ height: 340, border: '2px solid #808080', flexShrink: 0 }}>
@@ -1392,7 +1458,7 @@ const RoutesTab = () => {
                         <Polyline key={`ref-${r.id}`} positions={r.positions} pathOptions={{ color: EXISTING_COLOR, opacity: 0.35, weight: 3 }} />
                     ))}
                     {showStops && (
-                        <StopMarkers stops={lineStops} matches={stopMatches} onReroute={handleRerouteStop} busyIndex={stopBusy} />
+                        <StopMarkers stops={lineStops} matches={stopMatches} stubs={stopStubs} onReroute={handleRerouteStop} busyIndex={stopBusy} />
                     )}
                     {linePositions.length >= 2 && (
                         <Polyline
@@ -1419,6 +1485,10 @@ const RoutesTab = () => {
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                 <button type="button" className={winBtn} onClick={() => setPoints((p) => p.slice(0, -1))} disabled={!points.length}>Poništi poslednju</button>
                 <button type="button" className={winBtn} onClick={reversePoints} disabled={points.length < 2} title="Obrni redosled tačaka (za suprotan smer)">⇄ Obrni tačke</button>
+                <label className={winBtn} style={{ cursor: 'pointer' }} title="Učitaj rutu iz GeoJSON fajla u editor (ne čuva se dok ne klikneš Sačuvaj)">
+                    📂 Uvezi GeoJSON
+                    <input type="file" accept=".geojson,.json,application/geo+json,application/json" onChange={handleImportGeoJson} style={{ display: 'none' }} />
+                </label>
                 <button type="button" className={winBtnDanger} onClick={() => setPoints([])} disabled={!points.length}>Obriši sve</button>
                 <button
                     type="button"
