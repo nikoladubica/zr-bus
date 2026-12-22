@@ -111,8 +111,11 @@ const Map = ({ onStopClick, onLineClick }) => {
 
     const handleClick = useCallback((event) => {
         const feature = event.features?.[0];
-        selectBus(BUS_LAYERS.includes(feature?.layer?.id) ? feature.properties.tripId : null);
-        if (BUS_LAYERS.includes(feature?.layer?.id)) return;
+        if (BUS_LAYERS.includes(feature?.layer?.id)) {
+            selectBus(feature.properties.tripId, feature.properties.number);
+            return;
+        }
+        selectBus(null);
         if (feature?.layer?.id === STOPS_LAYER_ID) {
             const locationId = feature.properties.locationId;
             if (isDesktop && !onStopClick) openStopPopup(locationId);

@@ -32,6 +32,7 @@ const createLineSlice = (set, get) => ({
     selectedStopId: null,
     stopPopup: null,
     selectedBusId: null,
+    selectedBusLine: null,
     isLoading: false,
     error: null,
     geoError: null,
@@ -236,6 +237,7 @@ const createLineSlice = (set, get) => ({
         set({
             stopPopup: locationId,
             selectedBusId: null,
+            selectedBusLine: null,
             mapCenter: { lat: Number(location.lat), lng: Number(location.lng) },
             mapZoom: Math.max(get().mapZoom, 16),
         });
@@ -254,10 +256,10 @@ const createLineSlice = (set, get) => ({
         set({ stopPopup: null });
     },
 
-    selectBus: (tripId) => {
+    selectBus: (tripId, number = null) => {
         if (get().selectedBusId === tripId) return;
         if (tripId != null) get().closeStopPopup();
-        set({ selectedBusId: tripId });
+        set({ selectedBusId: tripId, selectedBusLine: number });
     },
 
     getCurrentLocation: () => {

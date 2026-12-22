@@ -16,7 +16,7 @@ const MapNetworkLayers = ({ network, stopsOnLine }) => {
     const { theme } = useTheme();
     const colors = MAP_COLORS[theme === 'dark' ? 'dark' : 'light'];
     const mode = useStore((state) => state.mapView.mode);
-    const highlightLine = useStore((state) => state.mapView.highlightLine);
+    const highlightLine = useStore((state) => state.mapView.highlightLine ?? state.selectedBusLine);
     const selectedLine = useStore((state) => state.mapView.selectedLine);
     const selectedDirection = useStore((state) => state.mapView.selectedDirection);
     const mapViewStop = useStore((state) => state.mapView.selectedStop);
