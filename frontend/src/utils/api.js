@@ -17,6 +17,7 @@ export const DEPARTURES_API = `${API_URL}/lines-locations-departures`;
 export const TIMETABLE = `${API_URL}/timetable`;
 
 export const SURVEY_API = `${API_URL}/survey`;
+export const OSM_API = `${API_URL}/osm`;
 
 export const authFetch = (url, options = {}) => {
     const token = localStorage.getItem('auth_token');

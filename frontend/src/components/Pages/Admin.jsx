@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CircleMarker, MapContainer, Marker, Pane, Polyline, Popup, TileLayer, Tooltip, useMapEvents } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Pane, Polyline, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Link, useNavigate } from 'react-router';
 import L from 'leaflet';
 import '../../admin.css';
 
 import ToastContainer, { ToastProvider, useToast } from '../UI/Toast';
-import { DEPARTURES_API, LINES_API, LINES_LOCATIONS_API, LINES_ROUTES, LOCATIONS_API, authFetch } from '../../utils/api';
+import { DEPARTURES_API, LINES_API, LINES_LOCATIONS_API, LINES_ROUTES, LOCATIONS_API, OSM_API, authFetch } from '../../utils/api';
 import { position } from '../../utils/enums';
 import { getDistance } from '../../utils/helpers';
 import {
@@ -22,6 +22,7 @@ import {
     routeGuideWaypoints,
     stopsToWaypoints,
 } from '../../utils/routeStops';
+import { MIN_MOVE_M, finalOrder, fitScore, normalizeRef, parseRelationId, planOsmImport } from '../../utils/osmImport';
 import useStore from '../../store/client/useStore';
 
 // ─── shared helpers ────────────────────────────────────────────────────────────
@@ -42,10 +43,10 @@ const winBtnSuccess = 'win-btn win-btn-success';
 
 // ─── Modal wrapper ──────────────────────────────────────────────────────────────
 
-const Modal = ({ title, onClose, children }) =>
+const Modal = ({ title, onClose, children, wide = false }) =>
     createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div className="win-dialog flex flex-col w-full max-w-lg max-h-[90vh]">
+            <div className={`win-dialog flex flex-col w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} max-h-[90vh]`}>
                 <div className="win-titlebar">
                     <span>{title}</span>
                     <button onClick={onClose} className="win-close-btn">✕</button>
@@ -526,6 +527,389 @@ const StopRoutesModal = ({ stop, onClose }) => {
                 <button type="button" className={winBtnSuccess} onClick={handleSave} disabled={busy || !readyCount}>
                     Sačuvaj ({readyCount})
                 </button>
+            </div>
+        </Modal>
+    );
+};
+
+// ─── OPENSTREETMAP IMPORT ──────────────────────────────────────────────────────
+
+// Coordinate changes larger than this are not applied by default: probably a different bay.
+const OSM_AUTO_MOVE_M = 60;
+const OSM_KIND = {
+    keep: { label: 'postojeća', color: STOP_COLOR },
+    reuse: { label: 'dodaje se (postojeća stanica)', color: '#138d75' },
+    new: { label: 'nova stanica', color: '#1e8449' },
+};
+
+const FitBounds = ({ coords }) => {
+    const map = useMap();
+    useEffect(() => {
+        if (coords?.length >= 2) map.fitBounds(coords.map(([lng, lat]) => [lat, lng]), { padding: [20, 20] });
+    }, [coords, map]);
+    return null;
+};
+
+const apiCall = async (url, method = 'GET', body) => {
+    const res = await authFetch(url, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message ?? `HTTP ${res.status}`);
+    }
+    return res.json().catch(() => null);
+};
+
+const relationLabel = (r) => `${r.name ?? `${r.ref ?? '?'}: ${r.from ?? '?'} → ${r.to ?? '?'}`} (#${r.id})`;
+
+const OsmImportModal = ({ line, existingRoutes, lineStops, onClose, onImported }) => {
+    const { addToast } = useToast();
+    const [known, setKnown] = useState({}); // id → summary
+    const [details, setDetails] = useState({}); // id → full relation
+    const [listError, setListError] = useState(null);
+    const [locations, setLocations] = useState([]);
+    const [primaryId, setPrimaryId] = useState('');
+    const [secondId, setSecondId] = useState('');
+    const [manual, setManual] = useState('');
+    const [loading, setLoading] = useState('Tražim rute na OpenStreetMap-u…');
+    const [coordChoice, setCoordChoice] = useState({}); // row index → bool (overrides default)
+    const [removeChoice, setRemoveChoice] = useState({}); // extra line index → bool
+    const [departures, setDepartures] = useState({}); // assignment id → count
+    const [replaceRoute, setReplaceRoute] = useState(true);
+    const [routeTarget, setRouteTarget] = useState(existingRoutes.length ? String(existingRoutes[0].id) : '');
+    const [busy, setBusy] = useState(null);
+
+    const fetchDetail = useCallback(async (id) => {
+        const rel = await apiCall(`${OSM_API}/relations/${id}`);
+        setDetails((d) => ({ ...d, [id]: rel }));
+        setKnown((k) => {
+            const next = { ...k, [id]: rel };
+            for (const sib of rel.siblings ?? []) if (!next[sib.id]) next[sib.id] = sib;
+            return next;
+        });
+        return rel;
+    }, []);
+
+    // On open: stations list, OSM routes in the area, and a suggestion by line number + fit.
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            fetch(LOCATIONS_API).then((r) => r.json()).then((d) => { if (!cancelled) setLocations(d); }).catch(() => {});
+            let list = [];
+            try {
+                list = await apiCall(`${OSM_API}/relations`);
+                if (cancelled) return;
+                setKnown((k) => Object.fromEntries([...Object.entries(k), ...list.map((r) => [r.id, r])]));
+            } catch (e) {
+                if (!cancelled) setListError(e.message);
+            }
+            const candidates = list.filter((r) => normalizeRef(r.ref) === normalizeRef(line.number)).slice(0, 4);
+            if (!candidates.length) { if (!cancelled) setLoading(null); return; }
+            if (!cancelled) setLoading('Upoređujem OSM rute sa stanicama linije…');
+            const rels = [];
+            for (const c of candidates) {
+                try { rels.push(await fetchDetail(c.id)); } catch { /* skip unreachable */ }
+            }
+            const combos = rels.map((r) => [r]);
+            if (!line.direction) {
+                for (const a of rels) for (const b of rels) if (a.id !== b.id) combos.push([a, b]);
+            }
+            let best = null;
+            for (const combo of combos) {
+                const score = fitScore(combo.flatMap((r) => r.stops), lineStops);
+                if (!best || score > best.score) best = { combo, score };
+            }
+            if (cancelled) return;
+            if (best) {
+                setPrimaryId(String(best.combo[0].id));
+                setSecondId(best.combo[1] ? String(best.combo[1].id) : '');
+            }
+            setLoading(null);
+        })();
+        return () => { cancelled = true; };
+    }, [line, lineStops, fetchDetail]);
+
+    const ensureDetail = async (id) => {
+        if (!id || details[id]) return;
+        setLoading('Učitavam rutu sa OpenStreetMap-a…');
+        try { await fetchDetail(id); } catch (e) { addToast(`Greška: ${e.message}`, 'error'); }
+        setLoading(null);
+    };
+
+    const choosePrimary = (id) => { setPrimaryId(id); setCoordChoice({}); setRemoveChoice({}); ensureDetail(id); };
+    const chooseSecond = (id) => { setSecondId(id); setCoordChoice({}); setRemoveChoice({}); ensureDetail(id); };
+
+    const loadManual = async () => {
+        const id = parseRelationId(manual);
+        if (!id) { addToast('Unesi ID relacije ili link sa openstreetmap.org/relation/…', 'error'); return; }
+        setLoading('Učitavam rutu sa OpenStreetMap-a…');
+        try {
+            await fetchDetail(id);
+            if (!primaryId) setPrimaryId(String(id)); else setSecondId(String(id));
+            setCoordChoice({});
+            setRemoveChoice({});
+            setManual('');
+        } catch (e) {
+            addToast(`Greška: ${e.message}`, 'error');
+        }
+        setLoading(null);
+    };
+
+    const selected = useMemo(
+        () => [primaryId, secondId].filter(Boolean).map((id) => details[id]).filter(Boolean),
+        [primaryId, secondId, details],
+    );
+    const ready = selected.length > 0 && selected.length === [primaryId, secondId].filter(Boolean).length;
+    const osmStops = useMemo(() => selected.flatMap((r) => r.stops), [selected]);
+    const osmRoute = useMemo(() => joinChunks(selected.map((r) => r.route).filter((r) => r.length)), [selected]);
+    const plan = useMemo(() => (ready ? planOsmImport(osmStops, lineStops, locations) : null), [ready, osmStops, lineStops, locations]);
+    const fit = useMemo(() => (ready ? fitScore(osmStops, lineStops) : null), [ready, osmStops, lineStops]);
+    const gaps = selected.reduce((n, r) => n + (r.gaps ?? 0), 0);
+
+    // Departure counts for line stations OSM does not have (they cannot be removed if > 0).
+    useEffect(() => {
+        if (!plan) return undefined;
+        let cancelled = false;
+        (async () => {
+            for (const { station } of plan.extras) {
+                if (departures[station.assignmentId] != null) continue;
+                // Unknown (-1) when the count cannot be read: such a station is never removed.
+                const count = await authFetch(`${DEPARTURES_API}/${station.assignmentId}`)
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((list) => (Array.isArray(list) ? list.length : -1))
+                    .catch(() => -1);
+                if (cancelled) return;
+                setDepartures((d) => ({ ...d, [station.assignmentId]: count }));
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [plan]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const updatesCoords = (row, k) => {
+        if (row.kind === 'new' || row.moveM < MIN_MOVE_M) return false;
+        return coordChoice[k] ?? row.moveM <= OSM_AUTO_MOVE_M;
+    };
+    const removes = (extra) => (departures[extra.station.assignmentId] ?? 1) === 0 && !!removeChoice[extra.index];
+
+    const handleImport = async () => {
+        if (!plan) return;
+        const { rows, extras } = plan;
+        if (!window.confirm(`Uvesti ${rows.length} stanica${replaceRoute ? ' i rutu' : ''} sa OpenStreetMap-a u liniju ${line.number}?`)) return;
+        try {
+            setBusy('Ažuriram koordinate stanica…');
+            const patched = new Set();
+            for (const [k, row] of rows.entries()) {
+                if (!updatesCoords(row, k)) continue;
+                const locId = row.kind === 'keep' ? row.station.id : row.location.id;
+                if (patched.has(locId)) continue;
+                await apiCall(`${LOCATIONS_API}/${locId}`, 'PATCH', { lat: row.osm.lat, lng: row.osm.lng });
+                patched.add(locId);
+            }
+
+            setBusy('Dodajem nove stanice…');
+            const newLocationId = {};
+            for (const [k, row] of rows.entries()) {
+                if (row.kind !== 'new') continue;
+                const latName = row.osm.latName ?? row.osm.name ?? 'Nova stanica';
+                const loc = await apiCall(LOCATIONS_API, 'POST', {
+                    lat_name: latName,
+                    cyr_name: row.osm.name ?? latName,
+                    lat: row.osm.lat,
+                    lng: row.osm.lng,
+                });
+                newLocationId[k] = loc.id;
+            }
+
+            setBusy('Uklanjam stanice kojih nema u OSM-u…');
+            for (const extra of extras) {
+                if (removes(extra)) await apiCall(`${LINES_LOCATIONS_API}/${extra.station.assignmentId}`, 'DELETE');
+            }
+
+            setBusy('Slažem redosled stanica…');
+            const order = finalOrder(rows, extras, (extra) => !removes(extra));
+            const items = [];
+            for (const [pos, entry] of order.entries()) {
+                let id;
+                if (entry.extra) id = entry.extra.station.assignmentId;
+                else if (entry.row.kind === 'keep') id = entry.row.station.assignmentId;
+                else {
+                    const k = rows.indexOf(entry.row);
+                    const locationId = entry.row.kind === 'reuse' ? entry.row.location.id : newLocationId[k];
+                    const created = await apiCall(LINES_LOCATIONS_API, 'POST', { line_id: line.id, location_id: locationId, stop_number: 1000 + pos });
+                    id = created.id;
+                }
+                items.push({ id, stop_number: pos + 1 });
+            }
+            await apiCall(`${LINES_LOCATIONS_API}/reorder`, 'PATCH', { items });
+
+            if (replaceRoute && osmRoute.length >= 2) {
+                setBusy('Čuvam rutu…');
+                if (routeTarget) await apiCall(`${LINES_ROUTES}/${routeTarget}`, 'PATCH', { coordinates: osmRoute });
+                else await apiCall(LINES_ROUTES, 'POST', { lineId: line.id, coordinates: osmRoute });
+            }
+            addToast(`Uvezeno sa OpenStreetMap-a: ${rows.length} stanica${replaceRoute ? ' i ruta' : ''}.`, 'success');
+            if (patched.size) addToast(`Pomereno stanica: ${patched.size}. Ako su i na drugim linijama, proveri njihove rute (Stanice → Rute).`, 'success');
+            onImported();
+            onClose();
+        } catch (e) {
+            addToast(`Uvoz prekinut: ${e.message}. Deo izmena je možda već sačuvan — proveri liniju.`, 'error');
+        }
+        setBusy(null);
+    };
+
+    const knownList = Object.values(known).sort((a, b) =>
+        String(a.ref ?? '').localeCompare(String(b.ref ?? ''), 'sr', { numeric: true }) || String(a.name ?? '').localeCompare(String(b.name ?? ''), 'sr'));
+    const sameRef = knownList.filter((r) => normalizeRef(r.ref) === normalizeRef(line.number));
+    const otherRef = knownList.filter((r) => normalizeRef(r.ref) !== normalizeRef(line.number));
+    const relationOptions = (exclude) => (
+        <>
+            {sameRef.length > 0 && (
+                <optgroup label={`Linija ${line.number}`}>
+                    {sameRef.filter((r) => String(r.id) !== exclude).map((r) => <option key={r.id} value={r.id}>{relationLabel(r)}</option>)}
+                </optgroup>
+            )}
+            {otherRef.length > 0 && (
+                <optgroup label="Ostale">
+                    {otherRef.filter((r) => String(r.id) !== exclude).map((r) => <option key={r.id} value={r.id}>{relationLabel(r)}</option>)}
+                </optgroup>
+            )}
+        </>
+    );
+    const oldRoutes = existingRoutes.map((r) => (r.route?.coordinates ?? []).map(([lng, lat]) => [lat, lng]));
+    const color = line.hex_color ?? DOT_COLOR;
+
+    return (
+        <Modal title={`Uvezi iz OpenStreetMap — linija ${line.number}${line.direction ? ` (${line.direction})` : ''}`} onClose={busy ? () => {} : onClose} wide>
+            <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <label className={winLabel} style={{ marginBottom: 0 }}>OSM ruta:</label>
+                    <select className="win-input" style={{ width: 'auto', flex: 1, minWidth: 260 }} value={primaryId} disabled={!!busy} onChange={(e) => choosePrimary(e.target.value)}>
+                        <option value="">— Izaberi —</option>
+                        {relationOptions(secondId)}
+                    </select>
+                </div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <label className={winLabel} style={{ marginBottom: 0 }} title="Za linije koje u bazi idu tamo i nazad: druga OSM ruta se nadovezuje na prvu">+ nastavak:</label>
+                    <select className="win-input" style={{ width: 'auto', flex: 1, minWidth: 260 }} value={secondId} disabled={!!busy || !primaryId} onChange={(e) => chooseSecond(e.target.value)}>
+                        <option value="">— Bez nastavka —</option>
+                        {relationOptions(primaryId)}
+                    </select>
+                </div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <label className={winLabel} style={{ marginBottom: 0 }}>ili ID / link:</label>
+                    <input className={winInput} style={{ flex: 1, minWidth: 200 }} value={manual} disabled={!!busy}
+                        onChange={(e) => setManual(e.target.value)} placeholder="https://www.openstreetmap.org/relation/16195885" />
+                    <button type="button" className={winBtn} onClick={loadManual} disabled={!!busy || !manual.trim()}>Učitaj</button>
+                </div>
+                {listError && <div style={{ color: '#a00000' }}>⚠ {listError}</div>}
+                {loading && <div>{loading}</div>}
+
+                {plan && (
+                    <>
+                        <div>
+                            Poklapanje sa trenutnim stanicama linije: <b style={{ color: fit < 0.6 ? '#a00000' : undefined }}>{Math.round(fit * 100)}%</b>
+                            {fit < 0.6 && ' — OSM ruta se dosta razlikuje; proveri smer i nastavak.'}
+                            {gaps > 0 && <span style={{ color: '#a00000' }}> · ⚠ OSM ruta ima {gaps} prekid(a) — putanja može imati skokove.</span>}
+                        </div>
+
+                        <div style={{ height: 280, border: '2px solid #808080', flexShrink: 0 }}>
+                            <MapContainer center={[position.lat, position.lng]} zoom={13} style={{ height: '100%', width: '100%' }}>
+                                <TileLayer url="https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png" />
+                                <FitBounds coords={osmRoute} />
+                                {oldRoutes.map((pts, i) => (
+                                    <Polyline key={`old-${i}`} positions={pts} pathOptions={{ color: '#999999', weight: 3, opacity: 0.8, dashArray: '6 6' }} />
+                                ))}
+                                <Polyline positions={osmRoute.map(([lng, lat]) => [lat, lng])} pathOptions={{ color, weight: 4 }} />
+                                {plan.extras.map(({ station }) => (
+                                    <CircleMarker key={`x-${station.assignmentId}`} center={[station.lat, station.lng]} radius={6}
+                                        pathOptions={{ color: STOP_STUB_COLOR, weight: 3, fillColor: '#ffffff', fillOpacity: 1 }}>
+                                        <Tooltip>{station.lat_name} — nema je u OSM ruti</Tooltip>
+                                    </CircleMarker>
+                                ))}
+                                {plan.rows.map((row, k) => (
+                                    <CircleMarker key={`r-${k}`} center={[row.osm.lat, row.osm.lng]} radius={7}
+                                        pathOptions={{ color: OSM_KIND[row.kind].color, weight: 3, fillColor: '#ffffff', fillOpacity: 1 }}>
+                                        <Tooltip>{k + 1}. {row.osm.latName} — {OSM_KIND[row.kind].label}</Tooltip>
+                                    </CircleMarker>
+                                ))}
+                            </MapContainer>
+                        </div>
+                        <div style={{ opacity: 0.75 }}>Isprekidano = trenutna ruta · puna linija = OSM ruta · crveni krugovi = stanice linije kojih nema u OSM-u.</div>
+
+                        <div className="overflow-x-auto" style={{ maxHeight: 260, overflowY: 'auto' }}>
+                            <table className="win-table">
+                                <thead><tr><th>#</th><th>OSM stanica</th><th>U bazi</th><th>Pomeraj</th><th title="Postavi koordinate stanice na OSM položaj">Koord.</th></tr></thead>
+                                <tbody>
+                                    {plan.rows.map((row, k) => (
+                                        <tr key={k}>
+                                            <td>{k + 1}</td>
+                                            <td>{row.osm.latName}{row.osm.name && row.osm.name !== row.osm.latName ? <span style={{ opacity: 0.6 }}> · {row.osm.name}</span> : null}</td>
+                                            <td style={{ color: OSM_KIND[row.kind].color }}>
+                                                {row.kind === 'keep' ? row.station.lat_name : row.kind === 'reuse' ? `${row.location.lat_name} (dodaje se)` : 'nova stanica'}
+                                            </td>
+                                            <td style={{ color: row.moveM > OSM_AUTO_MOVE_M ? '#b35900' : undefined, fontWeight: row.moveM > OSM_AUTO_MOVE_M ? 'bold' : undefined }}>
+                                                {row.kind === 'new' ? '—' : fmtMeters(row.moveM)}
+                                            </td>
+                                            <td>
+                                                {row.kind !== 'new' && row.moveM >= MIN_MOVE_M && (
+                                                    <input type="checkbox" checked={updatesCoords(row, k)} disabled={!!busy}
+                                                        onChange={(e) => setCoordChoice((c) => ({ ...c, [k]: e.target.checked }))} />
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {plan.extras.length > 0 && (
+                            <div>
+                                <b>Stanice linije kojih nema u OSM ruti ({plan.extras.length})</b> — ostaju na svom mestu u redosledu ako ih ne ukloniš:
+                                <table className="win-table" style={{ marginTop: 4 }}>
+                                    <thead><tr><th>Stanica</th><th>Polasci</th><th>Ukloni sa linije</th></tr></thead>
+                                    <tbody>
+                                        {plan.extras.map((extra) => {
+                                            const count = departures[extra.station.assignmentId];
+                                            return (
+                                                <tr key={extra.station.assignmentId}>
+                                                    <td>{extra.index + 1}. {extra.station.lat_name}</td>
+                                                    <td>{count == null ? '…' : count < 0 ? '?' : count}</td>
+                                                    <td>
+                                                        <input type="checkbox" disabled={!!busy || count !== 0} checked={removes(extra)}
+                                                            title={count > 0 ? 'Ima polaske — ne može se ukloniti ovde' : count < 0 ? 'Broj polazaka nije učitan' : ''}
+                                                            onChange={(e) => setRemoveChoice((c) => ({ ...c, [extra.index]: e.target.checked }))} />
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                            <label style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                                <input type="checkbox" checked={replaceRoute} disabled={!!busy} onChange={(e) => setReplaceRoute(e.target.checked)} />
+                                Sačuvaj OSM putanju kao rutu linije ({fmtDistance(pathLength(osmRoute.map(([lng, lat]) => ({ lat, lng }))))})
+                            </label>
+                            {replaceRoute && (
+                                <select className="win-input" style={{ width: 'auto' }} value={routeTarget} disabled={!!busy} onChange={(e) => setRouteTarget(e.target.value)}>
+                                    <option value="">— Nova ruta —</option>
+                                    {existingRoutes.map((r) => <option key={r.id} value={r.id}>Zameni rutu #{r.id}</option>)}
+                                </select>
+                            )}
+                        </div>
+                        <div style={{ opacity: 0.75 }}>
+                            Postojeće stanice linije ostaju (sa svojim polascima); nove se dodaju, redosled se slaže po OSM-u.
+                            Nove stanice dobijaju naziv iz OSM-a. Podaci © OpenStreetMap contributors (ODbL).
+                        </div>
+                    </>
+                )}
+            </div>
+
+            <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end', paddingTop: 4, alignItems: 'center' }}>
+                {busy && <span style={{ fontSize: 11, marginRight: 'auto' }}>{busy}</span>}
+                <button type="button" className={winBtn} onClick={onClose} disabled={!!busy}>Otkaži</button>
+                <button type="button" className={winBtnSuccess} onClick={handleImport} disabled={!!busy || !plan}>🌍 Uvezi</button>
             </div>
         </Modal>
     );
@@ -1167,6 +1551,8 @@ const RoutesTab = () => {
     const [showStops, setShowStops] = useState(true);
     const [stopBusy, setStopBusy] = useState(null);
     const [followRoute, setFollowRoute] = useState(true);
+    const [osmOpen, setOsmOpen] = useState(false);
+    const [stopsVersion, setStopsVersion] = useState(0);
 
     useEffect(() => {
         fetch(LINES_API).then((r) => r.json()).then(setLines).catch(() => {});
@@ -1180,7 +1566,7 @@ const RoutesTab = () => {
             .then((data) => { if (!cancelled) setLineStops(orderedStops(Array.isArray(data) ? data : [])); })
             .catch(() => { if (!cancelled) setLineStops([]); });
         return () => { cancelled = true; };
-    }, [selectedLineId]);
+    }, [selectedLineId, stopsVersion]);
 
     const loadExisting = useCallback((lineId) => {
         if (!lineId) { setExisting([]); return; }
@@ -1411,6 +1797,15 @@ const RoutesTab = () => {
                     >
                         🚏 Generiši iz stanica
                     </button>
+                    <button
+                        type="button"
+                        className={winBtn}
+                        onClick={() => setOsmOpen(true)}
+                        disabled={snapping}
+                        title="Uvezi stanice i tačnu putanju ove linije iz OpenStreetMap-a (pregled pre čuvanja)"
+                    >
+                        🌍 Uvezi iz OpenStreetMap
+                    </button>
                     <label
                         style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4 }}
                         title="Ruta ide istim ulicama kao trenutna (nacrtana ili sačuvana); menja se samo oko pomerenih stanica. Isključi za najkraći put između stanica."
@@ -1542,6 +1937,16 @@ const RoutesTab = () => {
                         </div>
                     )}
                 </div>
+            )}
+
+            {osmOpen && selectedLine && (
+                <OsmImportModal
+                    line={selectedLine}
+                    existingRoutes={existing}
+                    lineStops={lineStops}
+                    onClose={() => setOsmOpen(false)}
+                    onImported={() => { resetEditor(); loadExisting(selectedLineId); setStopsVersion((v) => v + 1); }}
+                />
             )}
         </div>
     );
