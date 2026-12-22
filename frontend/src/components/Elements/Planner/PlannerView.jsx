@@ -101,13 +101,13 @@ const PlannerView = () => {
     const { planner, options, state, retry } = useTripPlan({ from, to, at: planAt, mode, nowMin, day });
 
     const samePlace = !!from && !!to && from.param === to.param;
-    const sel = useMemo(() => {
+    const { sel, pickLost } = useMemo(() => {
         const pick = current.pick;
-        if (!pick || !options.length) return 0;
+        if (!pick || !options.length) return { sel: 0, pickLost: false };
         const exact = options.findIndex((item) => item.key === pick.key && item.leave === pick.leave);
-        if (exact !== -1) return exact;
+        if (exact !== -1) return { sel: exact, pickLost: false };
         const sameRoute = options.findIndex((item) => item.key === pick.key && item.leave >= pick.leave);
-        return sameRoute !== -1 ? sameRoute : 0;
+        return sameRoute !== -1 ? { sel: sameRoute, pickLost: false } : { sel: 0, pickLost: true };
     }, [current.pick, options]);
     const option = options[sel] ?? null;
 
@@ -138,7 +138,7 @@ const PlannerView = () => {
         if (journey) mapView.set({ mode: 'journey', journey, selectedStop: null, walkTo: null });
     }, [journey]);
 
-    const tripSig = journey ? `${from.param}|${to.param}|${option.key}|${option.leave}` : null;
+    const tripSig = journey ? `${from.param}|${to.param}|${option.key}|${option.walkOnly ? 'walk' : option.leave}` : null;
     useEffect(() => {
         if (!tripSig) return undefined;
         const timer = setTimeout(() => mapView.fit('journey'), 450);
@@ -259,7 +259,7 @@ const PlannerView = () => {
         if (blocked) return message(t(`planner.${blocked}`));
         if (!options.length) return message(t('planner.noRoute'));
 
-        if (!isDesktop && current.open && option) {
+        if (!isDesktop && current.open && option && !pickLost) {
             return (
                 <TripDetail
                     option={option}
