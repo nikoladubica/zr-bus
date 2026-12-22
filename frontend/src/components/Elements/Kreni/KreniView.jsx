@@ -30,7 +30,7 @@ const KreniView = ({ kreni }) => {
     const { t, name, fmtDistance, fmtNumber } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
-    const { current: mapRef } = useMap();
+    const { default: mapRef } = useMap();
     const setKreni = useStore((state) => state.setKreni);
     const setMapInsets = useStore((state) => state.setMapInsets);
 
@@ -293,6 +293,10 @@ const KreniView = ({ kreni }) => {
 
 const KreniGuard = ({ isDesktop }) => {
     const kreni = useStore((state) => state.kreni);
+    const [hadKreni, setHadKreni] = useState(false);
+    if (kreni && !hadKreni) setHadKreni(true);
+    // Leaving clears `kreni` before the router transition commits; redirecting then would clobber the target route.
+    if (!kreni && hadKreni) return null;
     if (isDesktop || !kreni) return <Navigate to="/" replace />;
     return <KreniView kreni={kreni} />;
 };

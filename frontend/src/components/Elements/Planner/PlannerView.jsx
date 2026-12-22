@@ -58,8 +58,8 @@ const PlannerView = () => {
     const [timeOpen, setTimeOpen] = useState(false);
     const [notice, setNotice] = useState(null);
     const planKey = [fromParam, toParam, at, mode].join('|');
-    const [selection, setSelection] = useState({ key: planKey, sel: 0, open: false });
-    const current = selection.key === planKey ? selection : { key: planKey, sel: 0, open: false };
+    const [selection, setSelection] = useState({ key: planKey, pick: null, open: false });
+    const current = selection.key === planKey ? selection : { key: planKey, pick: null, open: false };
 
     const [seenKey, setSeenKey] = useState(location.key);
     if (seenKey !== location.key) {
@@ -76,7 +76,7 @@ const PlannerView = () => {
         return () => clearTimeout(timer);
     }, [notice]);
 
-    const needsLocation = from?.kind === 'me' && from.pending;
+    const needsLocation = (from?.kind === 'me' && from.pending) || (to?.kind === 'me' && to.pending);
     useEffect(() => {
         if (needsLocation && currentLocation?.lat == null) getCurrentLocation();
     }, [needsLocation, currentLocation?.lat, getCurrentLocation]);
@@ -101,12 +101,19 @@ const PlannerView = () => {
     const { planner, options, state, retry } = useTripPlan({ from, to, at: planAt, mode, nowMin, day });
 
     const samePlace = !!from && !!to && from.param === to.param;
-    const sel = Math.min(current.sel, Math.max(options.length - 1, 0));
+    const sel = useMemo(() => {
+        const pick = current.pick;
+        if (!pick || !options.length) return 0;
+        const exact = options.findIndex((item) => item.key === pick.key && item.leave === pick.leave);
+        if (exact !== -1) return exact;
+        const sameRoute = options.findIndex((item) => item.key === pick.key && item.leave >= pick.leave);
+        return sameRoute !== -1 ? sameRoute : 0;
+    }, [current.pick, options]);
     const option = options[sel] ?? null;
 
     const blocked = useMemo(() => {
         if (!from || !to || samePlace) return null;
-        if (from.pending) return 'location';
+        if (from.pending || to.pending) return 'location';
         if (!stops.length) return null;
         if (!hasStopNear(from, stops)) return 'noAccessFrom';
         if (!hasStopNear(to, stops)) return 'noAccessTo';
@@ -128,11 +135,15 @@ const PlannerView = () => {
     );
 
     useEffect(() => {
-        if (!journey) return undefined;
-        mapView.set({ mode: 'journey', journey, selectedStop: null, walkTo: null });
+        if (journey) mapView.set({ mode: 'journey', journey, selectedStop: null, walkTo: null });
+    }, [journey]);
+
+    const tripSig = journey ? `${from.param}|${to.param}|${option.key}|${option.leave}` : null;
+    useEffect(() => {
+        if (!tripSig) return undefined;
         const timer = setTimeout(() => mapView.fit('journey'), 450);
         return () => clearTimeout(timer);
-    }, [journey]);
+    }, [tripSig]);
 
     useEffect(
         () => () => {
@@ -183,7 +194,8 @@ const PlannerView = () => {
     };
 
     const selectOption = (index) => {
-        setSelection({ key: planKey, sel: index, open: !isDesktop });
+        const item = options[index];
+        setSelection({ key: planKey, pick: item ? { key: item.key, leave: item.leave } : null, open: !isDesktop });
         if (!isDesktop) snapSheetTo('half');
         mapView.fit('journey');
     };

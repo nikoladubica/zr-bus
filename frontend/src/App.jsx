@@ -34,10 +34,10 @@ const App = () => {
             <Route element={<PageFrame />}>
                 <Route path="o-nama" element={<About />} />
                 <Route path="red-voznje/:lineId?" element={<Timetable />} />
-                <Route path="autobus/novi-sad-zrenjanin" element={<InterCityRoute corridor="novi-sad-zrenjanin" />} />
-                <Route path="autobus/zrenjanin-novi-sad" element={<InterCityRoute corridor="zrenjanin-novi-sad" />} />
-                <Route path="autobus/beograd-zrenjanin" element={<InterCityRoute corridor="beograd-zrenjanin" />} />
-                <Route path="autobus/kikinda-zrenjanin" element={<InterCityRoute corridor="kikinda-zrenjanin" />} />
+                <Route path="autobus/novi-sad-zrenjanin" element={<InterCityRoute key="novi-sad-zrenjanin" corridor="novi-sad-zrenjanin" />} />
+                <Route path="autobus/zrenjanin-novi-sad" element={<InterCityRoute key="zrenjanin-novi-sad" corridor="zrenjanin-novi-sad" />} />
+                <Route path="autobus/beograd-zrenjanin" element={<InterCityRoute key="beograd-zrenjanin" corridor="beograd-zrenjanin" />} />
+                <Route path="autobus/kikinda-zrenjanin" element={<InterCityRoute key="kikinda-zrenjanin" corridor="kikinda-zrenjanin" />} />
             </Route>
             <Route path="prijava" element={<Login />} />
             <Route

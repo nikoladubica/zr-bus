@@ -10,7 +10,7 @@ const stackButton =
     'w-11 h-[42px] p-0 grid place-items-center rounded-none border-0 bg-transparent text-ink cursor-pointer';
 
 const DesktopMapControls = () => {
-    const { current: mapRef } = useMap();
+    const { default: mapRef } = useMap();
     const { t } = useLanguage();
     const is3d = useStore((state) => state.mapIs3d);
     const setMapIs3d = useStore((state) => state.setMapIs3d);
