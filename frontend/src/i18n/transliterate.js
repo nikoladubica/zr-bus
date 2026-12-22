@@ -4,7 +4,7 @@ const L2C = {
     Lj: 'Љ', LJ: 'Љ', lj: 'љ', Nj: 'Њ', NJ: 'Њ', nj: 'њ', Dž: 'Џ', DŽ: 'Џ', dž: 'џ',
 };
 
-const PROTECTED = /ZR[ -]?Bus|NetBus|Gea Tours|OpenStreetMap|PMTiles|MapLibre|[23]D|\d+[A-Z]\b|\bkm\b|\bA\b(?= → )/g;
+const PROTECTED = /\{\w+\}|ZR[ -]?Bus|NetBus|Gea Tours|OpenStreetMap|PMTiles|MapLibre|[23]D|\d+[A-Z]\b|\bkm\b|\bA\b(?= → )/g;
 
 const LETTERS = /Lj|LJ|lj|Nj|NJ|nj|Dž|DŽ|dž|[A-Za-zČčĆćĐđŠšŽž]/g;
 
