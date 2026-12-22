@@ -40,7 +40,7 @@ export const busFeatures = (bus, scale) => {
     const heading = (bus.bearing * Math.PI) / 180;
     const [fx, fy] = [Math.sin(heading) * scale, Math.cos(heading) * scale];
     const point = (along, right) => toLngLat(bus.x + fx * along + fy * right, bus.y + fy * along - fx * right);
-    const properties = { tripId: bus.tripId };
+    const properties = { tripId: bus.tripId, number: bus.number };
 
     const slices = slicesOf(bus.color).map(({ from, to, color, back = -0.5, front = 0.5, width = 1 }) => {
         const [tail, nose] = [back * BUS_LENGTH_M, front * BUS_LENGTH_M];

@@ -23,6 +23,7 @@ import { useTheme } from '../../../context/ThemeContext.jsx';
 
 const INTERACTIVE_LAYERS = [BUS_LAYER_ID, BUS_HIT_LAYER_ID, STOPS_LAYER_ID, HIT_LAYER_ID];
 const BUS_LAYERS = [BUS_LAYER_ID, BUS_HIT_LAYER_ID];
+const LINE_HOVER_LAYERS = [...BUS_LAYERS, HIT_LAYER_ID];
 
 const Map = ({ onStopClick, onLineClick }) => {
     const { t } = useLanguage();
@@ -80,10 +81,10 @@ const Map = ({ onStopClick, onLineClick }) => {
     const selectedDirection = useStore((state) => state.mapView.selectedDirection);
     const setMapView = useStore((state) => state.setMapView);
     const isDesktop = useMediaQuery('(min-width: 1024px)');
-    const is3d = useStore((state) => state.mapIs3d);
+    const city3d = useStore((state) => state.city3d);
     const selectBus = useStore((state) => state.selectBus);
     const { pathname } = useLocation();
-    const showBuses = isDesktop && is3d && pathname !== '/kreni';
+    const showBuses = isDesktop && city3d && pathname !== '/kreni';
     const [hoverStopId, setHoverStopId] = useState(null);
     const [hoverLine, setHoverLine] = useState(null);
 
@@ -126,15 +127,16 @@ const Map = ({ onStopClick, onLineClick }) => {
     const handleMouseMove = useCallback((event) => {
         const feature = event.features?.[0];
         const layerId = feature?.layer?.id;
+        const lineNumber = LINE_HOVER_LAYERS.includes(layerId) ? feature.properties.number : null;
         setCursor(layerId ? 'pointer' : '');
         setHoverStopId(layerId === STOPS_LAYER_ID ? feature.properties.locationId : null);
         setHoverLine(
-            isDesktop && layerId === HIT_LAYER_ID
-                ? { number: feature.properties.number, lng: event.lngLat.lng, lat: event.lngLat.lat }
+            isDesktop && lineNumber
+                ? { number: lineNumber, lng: event.lngLat.lng, lat: event.lngLat.lat }
                 : null,
         );
         if (mode === 'network' || mode === 'nearby') {
-            setMapView({ highlightLine: layerId === HIT_LAYER_ID ? feature.properties.number : null });
+            setMapView({ highlightLine: lineNumber });
         }
     }, [mode, setMapView, isDesktop]);
 

@@ -12,7 +12,7 @@ const HINT_KEY = 'zrbus_hint_explore_seen';
 
 const DesktopChrome = ({ route, children }) => {
     const { t } = useLanguage();
-    const is3d = useStore((state) => state.mapIs3d);
+    const city3d = useStore((state) => state.city3d);
     const setMapInsets = useStore((state) => state.setMapInsets);
 
     const highlightLine = useStore((state) => state.mapView.highlightLine);
@@ -34,7 +34,7 @@ const DesktopChrome = ({ route, children }) => {
         <>
             <DesktopTopBar />
 
-            {is3d && (
+            {city3d && (
                 <div className="absolute z-[15] top-[84px] left-[452px] right-[140px] flex justify-center pointer-events-none">
                     <SimulationBar />
                 </div>
