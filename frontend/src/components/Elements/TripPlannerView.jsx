@@ -3,6 +3,7 @@ import { useState, useMemo } from 'react';
 import useStore from '../../store/client/useStore';
 import useLanguage from '../../hooks/useLanguage';
 import { normalizeForSearch, getUniqueStops } from '../../utils/helpers';
+import { clockLabel } from '../../utils/departures';
 
 const TripPlannerView = () => {
     const { t, name } = useLanguage();
@@ -23,14 +24,19 @@ const TripPlannerView = () => {
     const selectTripItinerary = useStore((s) => s.selectTripItinerary);
     const getCurrentLocation = useStore((s) => s.getCurrentLocation);
 
+    const stopLabel = (locationId) => {
+        const entry = allLinesLocations.find((e) => e?.locations?.id === locationId);
+        return entry ? name(entry.locations) : '';
+    };
+
     const [fromQuery, setFromQuery] = useState(() => {
         if (!tripFrom) return '';
-        if (tripFrom.type === 'location') return t('trip.myLocation');
-        return name(tripFrom.location);
+        if (tripFrom.kind === 'me') return t('trip.myLocation');
+        return stopLabel(tripFrom.locationId);
     });
     const [toQuery, setToQuery] = useState(() => {
         if (!tripTo) return '';
-        return name(tripTo.location);
+        return stopLabel(tripTo.locationId);
     });
     const [activeField, setActiveField] = useState(null);
 
@@ -57,13 +63,13 @@ const TripPlannerView = () => {
     }, [toQuery, allStops]);
 
     const handleSelectFrom = (stop) => {
-        setTripFrom({ type: 'stop', locationId: stop.locationId, location: stop.location });
+        setTripFrom({ kind: 'stop', locationId: stop.locationId });
         setFromQuery(name(stop.location));
         setActiveField(tripTo ? null : 'to');
     };
 
     const handleSelectTo = (stop) => {
-        setTripTo({ type: 'stop', locationId: stop.locationId, location: stop.location });
+        setTripTo({ kind: 'stop', locationId: stop.locationId });
         setToQuery(name(stop.location));
         setActiveField(null);
     };
@@ -72,7 +78,7 @@ const TripPlannerView = () => {
         if (!currentLocation?.lat) {
             getCurrentLocation();
         }
-        setTripFrom({ type: 'location', lat: currentLocation?.lat, lng: currentLocation?.lng });
+        setTripFrom({ kind: 'me', lat: currentLocation?.lat, lng: currentLocation?.lng });
         setFromQuery(t('trip.myLocation'));
         setActiveField(tripTo ? null : 'to');
     };
@@ -270,58 +276,52 @@ const TripPlannerView = () => {
                         </p>
                         {tripResults.map((item, i) => (
                             <div
-                                key={i}
+                                key={`${item.key}-${item.leave}-${i}`}
                                 className="rounded-xl dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 border p-3 flex flex-col gap-2"
                             >
                                 <div className="flex items-center gap-2">
-                                    <span
-                                        className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
-                                        style={{ backgroundColor: item.lineColor }}
-                                    >
-                                        {item.lineNumber}
+                                    {item.walkOnly ? (
+                                        <span className="text-sm font-medium dark:text-white text-gray-900">
+                                            {t('time.walkMin', { n: item.dur })}
+                                        </span>
+                                    ) : item.legs.map((leg) => (
+                                        <span
+                                            key={`${leg.lineId}-${leg.fromIdx}`}
+                                            className="min-w-6 h-6 px-1.5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
+                                            style={{ backgroundColor: leg.color }}
+                                        >
+                                            {leg.number}
+                                        </span>
+                                    ))}
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                    <span className="text-sm font-bold dark:text-white text-gray-900">
+                                        {clockLabel(item.leave)}
                                     </span>
-                                    <span className="text-sm font-medium dark:text-white text-gray-900 truncate flex-1">
-                                        {name({ lat_name: item.lineLatName, cyr_name: item.lineCyrName })}
+                                    <span className="text-xs dark:text-white/40 text-gray-400">→</span>
+                                    <span className="text-sm font-bold dark:text-white text-gray-900">
+                                        {clockLabel(item.arr)}
+                                    </span>
+                                    <span className="text-xs dark:text-white/40 text-gray-400">
+                                        · {formatMins(item.dur)}
                                     </span>
                                 </div>
 
-                                <div className="flex items-center gap-1.5 text-xs dark:text-white/60 text-gray-600">
-                                    <span className="truncate">
-                                        {name({ lat_name: item.boardLatName, cyr_name: item.boardCyrName })}
-                                    </span>
-                                    <span className="shrink-0 dark:text-white/30 text-gray-400">→</span>
-                                    <span className="truncate">
-                                        {name({ lat_name: item.alightLatName, cyr_name: item.alightCyrName })}
-                                    </span>
-                                </div>
-
-                                <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-sm font-bold dark:text-white text-gray-900">
-                                            {item.boardTime}
-                                        </span>
-                                        <span className="text-xs dark:text-white/40 text-gray-400">→</span>
-                                        <span className="text-sm font-bold dark:text-white text-gray-900">
-                                            {item.alightTime}
-                                        </span>
-                                        <span className="text-xs dark:text-white/40 text-gray-400">
-                                            · {formatMins(item.travelMins)} {t('trip.ride')}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                {item.walkToBoard > 0 && (
+                                {!item.walkOnly && item.walk > 0 && (
                                     <p className="text-xs dark:text-white/40 text-gray-400">
-                                        {t('time.walkMin', { n: item.walkToBoard })}
+                                        {t('time.walkMin', { n: item.walk })}
                                     </p>
                                 )}
 
-                                <button
-                                    onClick={() => selectTripItinerary(item)}
-                                    className="mt-0.5 w-full py-1.5 rounded-lg text-xs font-medium dark:bg-white/8 bg-black/8 dark:text-white/70 text-gray-600 dark:hover:bg-white/12 hover:bg-black/12 transition-colors"
-                                >
-                                    {t('trip.showOnMap')}
-                                </button>
+                                {!item.walkOnly && (
+                                    <button
+                                        onClick={() => selectTripItinerary(item)}
+                                        className="mt-0.5 w-full py-1.5 rounded-lg text-xs font-medium dark:bg-white/8 bg-black/8 dark:text-white/70 text-gray-600 dark:hover:bg-white/12 hover:bg-black/12 transition-colors"
+                                    >
+                                        {t('trip.showOnMap')}
+                                    </button>
+                                )}
                             </div>
                         ))}
                     </div>

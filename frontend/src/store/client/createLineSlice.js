@@ -1,6 +1,7 @@
 import { LINES_ROUTES, LINES_LOCATIONS, LINES_LOCATIONS_DEPARTURES, TIMETABLE } from '../../utils/api';
 import { position } from '../../utils/enums';
-import { getClosestStop, todayDayType, findDirectRoutes } from '../../utils/helpers';
+import { getClosestStop } from '../../utils/helpers';
+import { belgradeDayType, belgradeMinuteOfDay, createPlanner, placeKey } from '../../utils/planner';
 
 const safeLocalStorage = typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
@@ -29,6 +30,10 @@ export const DEFAULT_MAP_VIEW = {
     journey: null,
     walkTo: null,
 };
+
+const timetableRequests = new Map();
+let plannerCache = { timetable: null, locations: null, planner: null };
+let plannerTimingLogged = false;
 
 const createLineSlice = (set, get) => ({
     activeLine: 1,
@@ -64,6 +69,8 @@ const createLineSlice = (set, get) => ({
     searchMode: 'stanica',
     tripFrom: null,
     tripTo: null,
+    tripAt: null,
+    tripMode: 'depart',
     tripResults: [],
     tripLoading: false,
     tripError: null,
@@ -74,21 +81,51 @@ const createLineSlice = (set, get) => ({
         set({ mapInsets: insets });
     },
 
-    fetchTimetable: async (day) => {
+    fetchTimetable: (day) => {
         const status = get().timetableStatus[day];
-        if (status === 'loading' || status === 'ready') return;
+        if (status === 'ready') return Promise.resolve();
+        if (timetableRequests.has(day)) return timetableRequests.get(day);
         set((state) => ({ timetableStatus: { ...state.timetableStatus, [day]: 'loading' } }));
-        try {
-            const response = await fetch(`${TIMETABLE}?day=${day}`);
-            if (!response.ok) throw new Error(response.status);
-            const data = await response.json();
-            set((state) => ({
-                timetables: { ...state.timetables, [day]: data },
-                timetableStatus: { ...state.timetableStatus, [day]: 'ready' },
-            }));
-        } catch {
-            set((state) => ({ timetableStatus: { ...state.timetableStatus, [day]: 'error' } }));
-        }
+        const request = (async () => {
+            try {
+                const response = await fetch(`${TIMETABLE}?day=${day}`);
+                if (!response.ok) throw new Error(response.status);
+                const data = await response.json();
+                set((state) => ({
+                    timetables: { ...state.timetables, [day]: data },
+                    timetableStatus: { ...state.timetableStatus, [day]: 'ready' },
+                }));
+            } catch {
+                set((state) => ({ timetableStatus: { ...state.timetableStatus, [day]: 'error' } }));
+            } finally {
+                timetableRequests.delete(day);
+            }
+        })();
+        timetableRequests.set(day, request);
+        return request;
+    },
+
+    getPlanner: (day) => {
+        const { timetables, allLinesLocations } = get();
+        const timetable = timetables[day];
+        if (!timetable || !allLinesLocations.length) return null;
+        if (plannerCache.timetable === timetable && plannerCache.locations === allLinesLocations) return plannerCache.planner;
+
+        const stops = new Map();
+        const lines = new Map();
+        allLinesLocations.forEach((entry) => {
+            const location = entry?.locations;
+            if (location?.id != null && !stops.has(location.id)) {
+                stops.set(location.id, { id: location.id, lat: location.lat, lng: location.lng });
+            }
+            const line = entry?.lines;
+            if (line?.id != null && !lines.has(line.id)) {
+                lines.set(line.id, { id: line.id, number: line.number, color: line.hex_color });
+            }
+        });
+        const planner = createPlanner({ timetable, stops: [...stops.values()], lines: [...lines.values()] });
+        plannerCache = { timetable, locations: allLinesLocations, planner };
+        return planner;
     },
 
     setMapView: (patch) => {
@@ -132,8 +169,10 @@ const createLineSlice = (set, get) => ({
     setSearchMode: (mode) => set({ searchMode: mode }),
     setTripFrom: (from) => set({ tripFrom: from, tripResults: [], tripError: null }),
     setTripTo: (to) => set({ tripTo: to, tripResults: [], tripError: null }),
+    setTripAt: (at) => set({ tripAt: at, tripResults: [], tripError: null }),
+    setTripMode: (mode) => set({ tripMode: mode, tripResults: [], tripError: null }),
     swapTripEndpoints: () => set((s) => ({ tripFrom: s.tripTo, tripTo: s.tripFrom, tripResults: [], tripError: null })),
-    clearTrip: () => set({ tripFrom: null, tripTo: null, tripResults: [], tripError: null }),
+    clearTrip: () => set({ tripFrom: null, tripTo: null, tripAt: null, tripMode: 'depart', tripResults: [], tripError: null }),
 
     addRecentSearch: (item) => set((state) => {
         const next = [item, ...state.recentSearches.filter(
@@ -295,117 +334,49 @@ const createLineSlice = (set, get) => ({
     clearSelectedStop: () => set({ selectedStopId: null }),
 
     planTrip: async () => {
-        const { tripFrom, tripTo, allLinesLocations, currentLocation } = get();
+        const { tripFrom, tripTo, tripAt, tripMode } = get();
         if (!tripFrom || !tripTo) return;
+
+        if (placeKey(tripFrom) === placeKey(tripTo)) {
+            set({ tripError: 'same_stop', tripLoading: false, tripResults: [] });
+            return;
+        }
 
         set({ tripLoading: true, tripError: null, tripResults: [] });
 
-        try {
-            let fromLocationId, fromLocation, walkToBoardMins;
-            if (tripFrom.type === 'location') {
-                const nearest = getClosestStop(allLinesLocations, { lat: tripFrom.lat, lng: tripFrom.lng });
-                if (!nearest) { set({ tripError: 'no_route', tripLoading: false }); return; }
-                fromLocationId = nearest.locationId;
-                fromLocation = nearest.location;
-                walkToBoardMins = Math.round(nearest.distance / 80);
-            } else {
-                fromLocationId = tripFrom.locationId;
-                fromLocation = tripFrom.location;
-                walkToBoardMins = 0;
-            }
+        const day = belgradeDayType();
+        await Promise.all([
+            get().fetchTimetable(day),
+            get().allLinesLocations.length ? null : get().fetchAllLinesLocations(),
+        ]);
 
-            const toLocationId = tripTo.locationId;
-            const toLocation = tripTo.location;
-
-            if (fromLocationId === toLocationId) {
-                set({ tripError: 'same_stop', tripLoading: false });
-                return;
-            }
-
-            const matches = findDirectRoutes(fromLocationId, toLocationId, allLinesLocations);
-            if (!matches.length) {
-                set({ tripError: 'no_route', tripLoading: false });
-                return;
-            }
-
-            const dayType = todayDayType();
-            const now = new Date();
-            const currentMins = now.getHours() * 60 + now.getMinutes();
-            const effectiveNow = currentMins + walkToBoardMins;
-
-            const itineraries = [];
-
-            await Promise.all(matches.map(async ({ fromEntry, toEntry }) => {
-                try {
-                    const [boardDeps, alightDeps] = await Promise.all([
-                        fetch(`${LINES_LOCATIONS_DEPARTURES}/${fromEntry.id}`).then(r => r.json()),
-                        fetch(`${LINES_LOCATIONS_DEPARTURES}/${toEntry.id}`).then(r => r.json()),
-                    ]);
-
-                    const timeToMins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-
-                    const boardTimes = boardDeps
-                        .filter(d => d.day_type === dayType)
-                        .map(d => ({ mins: timeToMins(d.departure), fmt: d.departure.slice(0, 5) }))
-                        .sort((a, b) => a.mins - b.mins);
-
-                    const alightTimes = alightDeps
-                        .filter(d => d.day_type === dayType)
-                        .map(d => ({ mins: timeToMins(d.departure), fmt: d.departure.slice(0, 5) }))
-                        .sort((a, b) => a.mins - b.mins);
-
-                    if (!boardTimes.length || !alightTimes.length) return;
-
-                    boardTimes
-                        .filter(b => b.mins >= effectiveNow)
-                        .slice(0, 5)
-                        .forEach(board => {
-                            const alight = alightTimes.find(a => a.mins > board.mins);
-                            if (!alight) return;
-                            const travelMins = alight.mins - board.mins;
-                            itineraries.push({
-                                lineId: fromEntry.lines.id,
-                                lineNumber: fromEntry.lines.number,
-                                lineColor: fromEntry.lines.hex_color,
-                                lineLatName: fromEntry.lines.lat_name,
-                                lineCyrName: fromEntry.lines.cyr_name,
-                                direction: fromEntry.lines.direction,
-                                boardStopId: fromLocationId,
-                                boardLatName: fromLocation.lat_name,
-                                boardCyrName: fromLocation.cyr_name,
-                                boardLat: fromLocation.lat,
-                                boardLng: fromLocation.lng,
-                                alightStopId: toLocationId,
-                                alightLatName: toLocation.lat_name,
-                                alightCyrName: toLocation.cyr_name,
-                                walkToBoard: walkToBoardMins,
-                                boardTime: board.fmt,
-                                alightTime: alight.fmt,
-                                boardMins: board.mins,
-                                travelMins,
-                            });
-                        });
-                } catch {
-                    // Skip this match on fetch failure
-                }
-            }));
-
-            if (!itineraries.length) {
-                set({ tripError: 'no_service', tripLoading: false });
-                return;
-            }
-
-            itineraries.sort((a, b) => a.boardMins - b.boardMins);
-            set({ tripResults: itineraries, tripLoading: false });
-        } catch {
+        const planner = get().getPlanner(day);
+        if (!planner) {
             set({ tripError: 'fetch_error', tripLoading: false });
+            return;
         }
+        if (!planner.hasService) {
+            set({ tripError: 'no_service', tripLoading: false });
+            return;
+        }
+
+        const started = performance.now();
+        const results = planner.plan(tripFrom, tripTo, { at: tripAt ?? undefined, mode: tripMode, now: belgradeMinuteOfDay() });
+        if (import.meta.env.DEV && !plannerTimingLogged) {
+            plannerTimingLogged = true;
+            console.info(`planner.plan took ${(performance.now() - started).toFixed(1)} ms`);
+        }
+
+        set({ tripResults: results, tripError: results.length ? null : 'no_route', tripLoading: false });
     },
 
-    selectTripItinerary: (itinerary) => {
-        const { filterLineById, closeSearch } = get();
-        filterLineById(itinerary.lineId);
-        set({ mapCenter: { lat: itinerary.boardLat, lng: itinerary.boardLng }, mapZoom: 16 });
+    selectTripItinerary: (option) => {
+        const { filterLineById, closeSearch, allLinesLocations } = get();
+        const leg = option?.legs?.[0];
+        if (!leg) return;
+        const board = allLinesLocations.find((entry) => entry?.locations?.id === leg.fromLocationId)?.locations;
+        filterLineById(leg.lineId);
+        if (board) set({ mapCenter: { lat: Number(board.lat), lng: Number(board.lng) }, mapZoom: 16 });
         closeSearch();
     },
     fetchLinesLocations: async (lineId) => {

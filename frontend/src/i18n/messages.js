@@ -179,7 +179,7 @@ const messages = {
     'home.noRowsSoon': { lat: 'Nema polazaka u narednih sat vremena', en: 'No departures in the next hour' },
 
     'trip.sameStop': { lat: 'Polazište i odredište su ista stanica.', en: 'Origin and destination are the same stop.' },
-    'trip.noRoute': { lat: 'Nema direktne linije između ovih stanica.', en: 'There is no direct line between these stops.' },
+    'trip.noRoute': { lat: 'Nema veze između ovih mesta (najviše jedno presedanje).', en: 'No connection between these places (one transfer at most).' },
     'trip.noService': { lat: 'Nema više polazaka za danas.', en: 'There are no more departures today.' },
     'trip.fetchError': { lat: 'Greška pri učitavanju. Proverite konekciju.', en: 'Failed to load. Check your connection.' },
     'trip.results': { lat: 'Rezultati', en: 'Results' },
