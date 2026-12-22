@@ -1,7 +1,7 @@
 import { LINES_ROUTES, LINES_LOCATIONS, LINES_LOCATIONS_DEPARTURES, TIMETABLE } from '../../utils/api';
 import { position } from '../../utils/enums';
 import { getClosestStop } from '../../utils/helpers';
-import { belgradeDayType, belgradeMinuteOfDay, createPlanner, placeKey } from '../../utils/planner';
+import { createPlanner } from '../../utils/planner';
 
 const safeLocalStorage = typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
@@ -33,7 +33,6 @@ export const DEFAULT_MAP_VIEW = {
 
 const timetableRequests = new Map();
 let plannerCache = { timetable: null, locations: null, planner: null };
-let plannerTimingLogged = false;
 
 const createLineSlice = (set, get) => ({
     activeLine: 1,
@@ -66,14 +65,6 @@ const createLineSlice = (set, get) => ({
     isSearchOpen: false,
     searchQuery: '',
     recentSearches: loadRecentSearches(),
-    searchMode: 'stanica',
-    tripFrom: null,
-    tripTo: null,
-    tripAt: null,
-    tripMode: 'depart',
-    tripResults: [],
-    tripLoading: false,
-    tripError: null,
 
     setMapInsets: (insets) => {
         const current = get().mapInsets;
@@ -163,16 +154,9 @@ const createLineSlice = (set, get) => ({
     },
     isFavourite: (locationId) => get().favourites.includes(locationId),
 
-    openSearch: (mode = 'stanica') => set({ isSearchOpen: true, sheetSnap: 'full', searchMode: mode }),
+    openSearch: () => set({ isSearchOpen: true, sheetSnap: 'full' }),
     closeSearch: () => set({ isSearchOpen: false, searchQuery: '' }),
     setSearchQuery: (q) => set({ searchQuery: q }),
-    setSearchMode: (mode) => set({ searchMode: mode }),
-    setTripFrom: (from) => set({ tripFrom: from, tripResults: [], tripError: null }),
-    setTripTo: (to) => set({ tripTo: to, tripResults: [], tripError: null }),
-    setTripAt: (at) => set({ tripAt: at, tripResults: [], tripError: null }),
-    setTripMode: (mode) => set({ tripMode: mode, tripResults: [], tripError: null }),
-    swapTripEndpoints: () => set((s) => ({ tripFrom: s.tripTo, tripTo: s.tripFrom, tripResults: [], tripError: null })),
-    clearTrip: () => set({ tripFrom: null, tripTo: null, tripAt: null, tripMode: 'depart', tripResults: [], tripError: null }),
 
     addRecentSearch: (item) => set((state) => {
         const next = [item, ...state.recentSearches.filter(
@@ -333,52 +317,6 @@ const createLineSlice = (set, get) => ({
     },
     clearSelectedStop: () => set({ selectedStopId: null }),
 
-    planTrip: async () => {
-        const { tripFrom, tripTo, tripAt, tripMode } = get();
-        if (!tripFrom || !tripTo) return;
-
-        if (placeKey(tripFrom) === placeKey(tripTo)) {
-            set({ tripError: 'same_stop', tripLoading: false, tripResults: [] });
-            return;
-        }
-
-        set({ tripLoading: true, tripError: null, tripResults: [] });
-
-        const day = belgradeDayType();
-        await Promise.all([
-            get().fetchTimetable(day),
-            get().allLinesLocations.length ? null : get().fetchAllLinesLocations(),
-        ]);
-
-        const planner = get().getPlanner(day);
-        if (!planner) {
-            set({ tripError: 'fetch_error', tripLoading: false });
-            return;
-        }
-        if (!planner.hasService) {
-            set({ tripError: 'no_service', tripLoading: false });
-            return;
-        }
-
-        const started = performance.now();
-        const results = planner.plan(tripFrom, tripTo, { at: tripAt ?? undefined, mode: tripMode, now: belgradeMinuteOfDay() });
-        if (import.meta.env.DEV && !plannerTimingLogged) {
-            plannerTimingLogged = true;
-            console.info(`planner.plan took ${(performance.now() - started).toFixed(1)} ms`);
-        }
-
-        set({ tripResults: results, tripError: results.length ? null : 'no_route', tripLoading: false });
-    },
-
-    selectTripItinerary: (option) => {
-        const { filterLineById, closeSearch, allLinesLocations } = get();
-        const leg = option?.legs?.[0];
-        if (!leg) return;
-        const board = allLinesLocations.find((entry) => entry?.locations?.id === leg.fromLocationId)?.locations;
-        filterLineById(leg.lineId);
-        if (board) set({ mapCenter: { lat: Number(board.lat), lng: Number(board.lng) }, mapZoom: 16 });
-        closeSearch();
-    },
     fetchLinesLocations: async (lineId) => {
         const fullUrl = `${LINES_LOCATIONS}/${lineId}`;
         set({ isLoading: true, error: null });

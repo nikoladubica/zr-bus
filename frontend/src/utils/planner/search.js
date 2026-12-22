@@ -29,6 +29,7 @@ export const createSearch = ({ rows, numbers, colors, stopPos, transfers, ride, 
                 toLocationId: seq[seg.j][0],
                 dep: run.dep,
                 arr: run.arr[seg.j],
+                times: run.arr.slice(seg.i, seg.j + 1),
                 stops: seq.slice(seg.i, seg.j + 1).map((row) => row[0]),
             });
             t = run.arr[seg.j];

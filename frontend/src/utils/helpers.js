@@ -95,7 +95,7 @@ const CYR_TO_LAT = {
 export const normalizeForSearch = (str) => {
     if (!str) return '';
     const transliterated = str.split('').map((ch) => CYR_TO_LAT[ch] ?? ch).join('');
-    return transliterated.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    return transliterated.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'dj').toLowerCase();
 };
 
 export const getUniqueStops = (allLinesLocations) => {

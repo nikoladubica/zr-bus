@@ -1,10 +1,7 @@
 import PageHead from '../Elements/PageHead';
-import PlaceholderPage from '../Elements/Shell/PlaceholderPage';
-import useLanguage from '../../hooks/useLanguage';
+import PlannerView from '../Elements/Planner/PlannerView';
 
 const Planner = () => {
-    const { t } = useLanguage();
-
     return (
         <>
             <PageHead
@@ -12,7 +9,7 @@ const Planner = () => {
                 description="Isplanirajte vožnju gradskim prevozom u Zrenjaninu od tačke A do tačke B."
                 canonical="/planer"
             />
-            <PlaceholderPage title={t('nav.planner')} />
+            <PlannerView />
         </>
     );
 };

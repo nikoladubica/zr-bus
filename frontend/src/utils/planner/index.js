@@ -18,7 +18,7 @@ const RIDE_MEMO_RESET_MIN = 60;
  *   key, tag?: 'fast'|'direct'|'walk'|'latest', leave, arr, dur, walk, transfers,
  *   walkOnly?, m? (walk-only metres),
  *   access: { from: { locationId, min, m }, to: { locationId, min, m } } | null,
- *   legs: [{ lineId, number, color, fromIdx, toIdx, fromLocationId, toLocationId, dep, arr, stops: [locationId] }],
+ *   legs: [{ lineId, number, color, fromIdx, toIdx, fromLocationId, toLocationId, dep, arr, stops: [locationId], times: [minutes per stop] }],
  *   transfersWalk: [{ fromLocationId, toLocationId, min }],
  *   pattern (opaque, used by later())
  * }

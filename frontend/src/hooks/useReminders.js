@@ -42,7 +42,7 @@ export const useReminders = () => {
     return () => navigator.serviceWorker?.removeEventListener('controllerchange', register);
   }, []);
 
-  const schedule = useCallback(async ({ lineId, stopId, depMins, title, body }) => {
+  const schedule = useCallback(async ({ lineId, stopId, depMins, title, body, leadMin = LEAD_MIN }) => {
     if (Notification.permission === 'denied') { setPermDenied(true); return false; }
     if (Notification.permission !== 'granted') {
       const res = await Notification.requestPermission();
@@ -51,7 +51,7 @@ export const useReminders = () => {
     setPermDenied(false);
 
     const nowMins = new Date().getHours() * 60 + new Date().getMinutes();
-    const delayMins = depMins - nowMins - LEAD_MIN;
+    const delayMins = depMins - nowMins - leadMin;
     if (delayMins <= 0) return false;
 
     const tag = makeTag(lineId, stopId, depMins);
