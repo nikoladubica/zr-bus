@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MapContainer, Marker, Polyline, TileLayer, useMapEvents } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Pane, Polyline, Popup, TileLayer, Tooltip, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Link, useNavigate } from 'react-router';
 import L from 'leaflet';
@@ -10,6 +10,16 @@ import ToastContainer, { ToastProvider, useToast } from '../UI/Toast';
 import { DEPARTURES_API, LINES_API, LINES_LOCATIONS_API, LINES_ROUTES, LOCATIONS_API, authFetch } from '../../utils/api';
 import { position } from '../../utils/enums';
 import { getDistance } from '../../utils/helpers';
+import {
+    OFF_ROUTE_M,
+    applyStopReroute,
+    chunkWaypoints,
+    joinChunks,
+    matchStopsToRoute,
+    orderedStops,
+    planStopReroute,
+    stopsToWaypoints,
+} from '../../utils/routeStops';
 import useStore from '../../store/client/useStore';
 
 // ─── shared helpers ────────────────────────────────────────────────────────────
@@ -203,6 +213,304 @@ const LinesTab = () => {
     );
 };
 
+// ─── ROUTES THROUGH STOPS (shared) ─────────────────────────────────────────────
+
+const STOP_COLOR = '#2255cc';
+const STOP_OFF_COLOR = '#e67e22';
+
+const fmtMeters = (m) => (m == null ? '—' : `${Math.round(m)} m`);
+
+// Road-following path through waypoints, via the backend's OpenRouteService proxy.
+const generatePath = async (waypoints) => {
+    const paths = [];
+    for (const chunk of chunkWaypoints(waypoints)) {
+        const res = await authFetch(`${LINES_ROUTES}/generate`, { method: 'POST', body: JSON.stringify({ coordinates: chunk }) });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message ?? `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        paths.push(data.route.coordinates);
+    }
+    return joinChunks(paths);
+};
+
+// Re-route only the part of the route around the given stop positions (indexes into
+// `stops`), keeping the rest of the hand-tuned geometry.
+const rerouteAtStops = async (coords, stops, indexes) => {
+    if (!indexes.length) throw new Error('Stanica nije na ovoj liniji.');
+    let current = coords;
+    const warnings = [];
+    for (const index of indexes) {
+        const plan = planStopReroute(current, stops, index);
+        if (!plan) throw new Error('Ne mogu da odredim deo rute oko stanice.');
+        if (plan.anchorOffset > OFF_ROUTE_M) {
+            warnings.push(`susedne stanice su ${fmtMeters(plan.anchorOffset)} od stare rute`);
+        }
+        current = applyStopReroute(current, plan, await generatePath(plan.waypoints));
+    }
+    return { coords: current, warnings };
+};
+
+const stopIndexes = (stops, locationId) =>
+    stops.map((s, i) => (s.id === locationId ? i : -1)).filter((i) => i >= 0);
+
+const StopMarkers = ({ stops, matches, onReroute, busyIndex }) => (
+    <Pane name="admin-stops" style={{ zIndex: 640 }}>
+        {stops.map((s, i) => {
+            if (s.lat == null || s.lng == null) return null;
+            const dist = matches?.[i]?.dist;
+            const off = dist != null && dist > OFF_ROUTE_M;
+            return (
+                <CircleMarker
+                    key={s.assignmentId ?? i}
+                    center={[s.lat, s.lng]}
+                    radius={7}
+                    bubblingMouseEvents={false}
+                    pathOptions={{ color: off ? STOP_OFF_COLOR : STOP_COLOR, weight: 3, fillColor: '#ffffff', fillOpacity: 1 }}
+                >
+                    <Tooltip direction="top" offset={[0, -6]}>
+                        {i + 1}. {s.lat_name}{dist != null ? ` · ${fmtMeters(dist)} od rute` : ''}
+                    </Tooltip>
+                    {onReroute && (
+                        <Popup>
+                            <div style={{ fontSize: 11, fontFamily: "Tahoma, 'MS Sans Serif', sans-serif" }}>
+                                <b>{i + 1}. {s.lat_name}</b>
+                                <div>{dist != null ? `${fmtMeters(dist)} od rute${off ? ' — van rute' : ''}` : 'Nema rute za poređenje'}</div>
+                                <button
+                                    type="button"
+                                    className={winBtn}
+                                    style={{ marginTop: 6 }}
+                                    disabled={busyIndex != null}
+                                    onClick={() => onReroute(i)}
+                                    title="Zameni samo deo rute između prethodne i sledeće stanice putanjom kroz ovu stanicu"
+                                >
+                                    {busyIndex === i ? 'Generišem…' : '🧭 Provedi rutu kroz ovu stanicu'}
+                                </button>
+                            </div>
+                        </Popup>
+                    )}
+                </CircleMarker>
+            );
+        })}
+    </Pane>
+);
+
+const STATUS_LABEL = {
+    idle: '—',
+    working: 'Generišem…',
+    ready: '✓ spremno',
+    saved: '✓ sačuvano',
+    noroute: 'nema rutu',
+};
+
+// After a stop moves: list every line through it and regenerate their routes.
+const StopRoutesModal = ({ stop, onClose }) => {
+    const { addToast } = useToast();
+    const [items, setItems] = useState(null);
+    const [mode, setMode] = useState('local'); // 'local' | 'full'
+    const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const all = await fetch(LINES_LOCATIONS_API).then((r) => r.json());
+                const lineMap = new Map();
+                for (const row of all) {
+                    if (row.locations?.id === stop.id && row.lines) lineMap.set(row.lines.id, row.lines);
+                }
+                const lines = [...lineMap.values()].sort((a, b) =>
+                    String(a.number).localeCompare(String(b.number), undefined, { numeric: true })
+                    || String(a.direction ?? '').localeCompare(String(b.direction ?? '')));
+
+                const loaded = await Promise.all(lines.map(async (line) => {
+                    const [routes, ll] = await Promise.all([
+                        fetch(`${LINES_ROUTES}/${line.id}`).then((r) => r.json()).catch(() => []),
+                        fetch(`${LINES_LOCATIONS_API}/${line.id}`).then((r) => r.json()).catch(() => []),
+                    ]);
+                    const stops = orderedStops(ll);
+                    const list = Array.isArray(routes) ? routes : [];
+                    if (!list.length) {
+                        return [{ key: `${line.id}-none`, line, route: null, stops, dist: null, checked: false, status: 'noroute' }];
+                    }
+                    return list.map((route) => {
+                        const matches = matchStopsToRoute(route.route?.coordinates, stops);
+                        const dists = stopIndexes(stops, stop.id).map((i) => matches[i]?.dist).filter((d) => d != null);
+                        const dist = dists.length ? Math.max(...dists) : null;
+                        return {
+                            key: `${line.id}-${route.id}`,
+                            line,
+                            route,
+                            stops,
+                            dist,
+                            checked: dist != null && dist > OFF_ROUTE_M,
+                            status: 'idle',
+                        };
+                    });
+                }));
+                if (!cancelled) setItems(loaded.flat());
+            } catch {
+                if (!cancelled) {
+                    setItems([]);
+                    addToast('Greška pri učitavanju linija.', 'error');
+                }
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [stop.id, addToast]);
+
+    const patch = (key, changes) => setItems((list) => list.map((it) => (it.key === key ? { ...it, ...changes } : it)));
+
+    const changeMode = (next) => {
+        setMode(next);
+        setItems((list) => list.map((it) => (it.status === 'ready' || it.status === 'error'
+            ? { ...it, status: 'idle', result: null, warnings: null, error: null }
+            : it)));
+    };
+
+    const handleGenerate = async () => {
+        setBusy(true);
+        for (const it of items.filter((i) => i.checked && i.route && i.status !== 'saved')) {
+            patch(it.key, { status: 'working', error: null, warnings: null });
+            try {
+                const old = it.route.route?.coordinates ?? [];
+                const res = mode === 'local'
+                    ? await rerouteAtStops(old, it.stops, stopIndexes(it.stops, stop.id))
+                    : { coords: await generatePath(stopsToWaypoints(it.stops)), warnings: [] };
+                patch(it.key, { status: 'ready', result: res.coords, warnings: res.warnings });
+            } catch (e) {
+                patch(it.key, { status: 'error', error: e.message });
+            }
+        }
+        setBusy(false);
+    };
+
+    const handleSave = async () => {
+        setBusy(true);
+        let saved = 0;
+        for (const it of items.filter((i) => i.checked && i.status === 'ready')) {
+            try {
+                const res = await authFetch(`${LINES_ROUTES}/${it.route.id}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ coordinates: it.result }),
+                });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.message ?? `HTTP ${res.status}`);
+                }
+                saved++;
+                patch(it.key, { status: 'saved' });
+            } catch (e) {
+                patch(it.key, { status: 'error', error: e.message });
+            }
+        }
+        setBusy(false);
+        if (saved) addToast(`Sačuvano ruta: ${saved}.`, 'success');
+    };
+
+    const checkedCount = items?.filter((i) => i.checked && i.route && i.status !== 'saved').length ?? 0;
+    const readyCount = items?.filter((i) => i.checked && i.status === 'ready').length ?? 0;
+    const lineLabel = (l) => `${l.number}${l.direction ? ` (${l.direction})` : ''} – ${l.lat_name}`;
+
+    return (
+        <Modal title={`Rute kroz stanicu: ${stop.lat_name}`} onClose={onClose}>
+            {items === null ? (
+                <p style={{ fontSize: 11, margin: 0 }}>Učitavanje linija…</p>
+            ) : items.length === 0 ? (
+                <p style={{ fontSize: 11, margin: 0 }}>Nijedna linija ne prolazi kroz ovu stanicu.</p>
+            ) : (
+                <>
+                    <p style={{ fontSize: 11, margin: 0 }}>
+                        Stanica je na {new Set(items.map((i) => i.line.id)).size} linija. Označene su rute koje su
+                        od stanice udaljene više od {OFF_ROUTE_M} m.
+                    </p>
+
+                    <div className="overflow-x-auto">
+                        <table className="win-table">
+                            <thead><tr><th></th><th>Linija</th><th>Od rute</th><th>Status</th></tr></thead>
+                            <tbody>
+                                {items.map((it) => (
+                                    <tr key={it.key}>
+                                        <td>
+                                            <input
+                                                type="checkbox"
+                                                checked={it.checked}
+                                                disabled={busy || !it.route || it.status === 'saved'}
+                                                onChange={(e) => patch(it.key, { checked: e.target.checked })}
+                                            />
+                                        </td>
+                                        <td>
+                                            <span style={{ display: 'inline-block', width: 8, height: 8, marginRight: 4, background: it.line.hex_color ?? '#888' }} />
+                                            {lineLabel(it.line)}
+                                        </td>
+                                        <td style={{ color: it.dist > OFF_ROUTE_M ? '#b35900' : undefined, fontWeight: it.dist > OFF_ROUTE_M ? 'bold' : undefined }}>
+                                            {fmtMeters(it.dist)}
+                                        </td>
+                                        <td style={{ fontSize: 10 }}>
+                                            {it.status === 'error' ? <span style={{ color: '#a00000' }}>Greška: {it.error}</span> : STATUS_LABEL[it.status]}
+                                            {it.warnings?.length ? <div style={{ color: '#b35900' }}>⚠ {it.warnings.join('; ')}</div> : null}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                            <input type="radio" name="reroute-mode" checked={mode === 'local'} disabled={busy} onChange={() => changeMode('local')} />
+                            <span><b>Samo deo oko stanice</b> (preporučeno) — menja rutu samo između prethodne i sledeće stanice, ostatak ostaje isti.</span>
+                        </label>
+                        <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                            <input type="radio" name="reroute-mode" checked={mode === 'full'} disabled={busy} onChange={() => changeMode('full')} />
+                            <span><b>Cela ruta kroz sve stanice</b> — pravi rutu iznova kroz sve stanice redom; ručne izmene rute se gube.</span>
+                        </label>
+                    </div>
+
+                    <div style={{ height: 260, border: '2px solid #808080', flexShrink: 0 }}>
+                        <MapContainer center={[stop.lat, stop.lng]} zoom={15} style={{ height: '100%', width: '100%' }}>
+                            <TileLayer url="https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png" />
+                            {items.filter((it) => it.route && it.checked).map((it) => (
+                                <Polyline
+                                    key={`old-${it.key}`}
+                                    positions={(it.route.route?.coordinates ?? []).map(([lng, lat]) => [lat, lng])}
+                                    pathOptions={{ color: '#999999', weight: 3, opacity: 0.8, dashArray: '6 6' }}
+                                />
+                            ))}
+                            {items.filter((it) => it.checked && it.result).map((it) => (
+                                <Polyline
+                                    key={`new-${it.key}`}
+                                    positions={it.result.map(([lng, lat]) => [lat, lng])}
+                                    pathOptions={{ color: it.line.hex_color ?? DOT_COLOR, weight: 4 }}
+                                />
+                            ))}
+                            <CircleMarker
+                                center={[stop.lat, stop.lng]}
+                                radius={8}
+                                pathOptions={{ color: STOP_OFF_COLOR, weight: 3, fillColor: '#ffffff', fillOpacity: 1 }}
+                            >
+                                <Tooltip direction="top" offset={[0, -6]}>{stop.lat_name}</Tooltip>
+                            </CircleMarker>
+                        </MapContainer>
+                    </div>
+                    <p style={{ fontSize: 10, margin: 0, opacity: 0.75 }}>Isprekidano = stara ruta · puna linija = nova ruta (pregled pre čuvanja).</p>
+                </>
+            )}
+
+            <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end', paddingTop: 4, flexWrap: 'wrap' }}>
+                <button type="button" className={winBtn} onClick={onClose}>Zatvori</button>
+                <button type="button" className={winBtn} style={{ fontWeight: 'bold' }} onClick={handleGenerate} disabled={busy || !checkedCount}>
+                    {busy ? 'Radim…' : `🧭 Generiši izabrane (${checkedCount})`}
+                </button>
+                <button type="button" className={winBtnSuccess} onClick={handleSave} disabled={busy || !readyCount}>
+                    Sačuvaj ({readyCount})
+                </button>
+            </div>
+        </Modal>
+    );
+};
+
 // ─── STOPS TAB ─────────────────────────────────────────────────────────────────
 
 const StopsTab = () => {
@@ -215,6 +523,7 @@ const StopsTab = () => {
     const [lines, setLines] = useState([]);
     const [filterLineId, setFilterLineId] = useState('');
     const [filteredLocationIds, setFilteredLocationIds] = useState(null);
+    const [routesFor, setRoutesFor] = useState(null);
 
     const fetchStops = useCallback(async () => {
         setLoading(true);
@@ -287,6 +596,10 @@ const StopsTab = () => {
             addToast('Uspešno sačuvano!', 'success');
             setModalOpen(false);
             fetchStops();
+            const moved = editTarget
+                && body.lat != null && body.lng != null
+                && (Number(editTarget.lat) !== body.lat || Number(editTarget.lng) !== body.lng);
+            if (moved) setRoutesFor({ ...editTarget, ...body });
         } else {
             const err = await res.json().catch(() => ({}));
             addToast(`Greška: ${err.message ?? res.status}`, 'error');
@@ -354,6 +667,14 @@ const StopsTab = () => {
                                     <td>
                                         <span style={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
                                             <button className={winBtn} onClick={() => openEdit(s)}>Izmeni</button>
+                                            <button
+                                                className={winBtn}
+                                                onClick={() => setRoutesFor(s)}
+                                                disabled={s.lat == null || s.lng == null}
+                                                title="Generiši ponovo rute linija koje prolaze kroz ovu stanicu"
+                                            >
+                                                Rute
+                                            </button>
                                             <button className={winBtnDanger} onClick={() => handleDelete(s.id)}>Obriši</button>
                                         </span>
                                     </td>
@@ -407,6 +728,8 @@ const StopsTab = () => {
                     </form>
                 </Modal>
             )}
+
+            {routesFor && <StopRoutesModal stop={routesFor} onClose={() => setRoutesFor(null)} />}
         </>
     );
 };
@@ -820,10 +1143,23 @@ const RoutesTab = () => {
     const [saveTarget, setSaveTarget] = useState('');
     const [snapping, setSnapping] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [lineStops, setLineStops] = useState([]);
+    const [showStops, setShowStops] = useState(true);
+    const [stopBusy, setStopBusy] = useState(null);
 
     useEffect(() => {
         fetch(LINES_API).then((r) => r.json()).then(setLines).catch(() => {});
     }, []);
+
+    useEffect(() => {
+        if (!selectedLineId) return undefined;
+        let cancelled = false;
+        fetch(`${LINES_LOCATIONS_API}/${selectedLineId}`)
+            .then((r) => r.json())
+            .then((data) => { if (!cancelled) setLineStops(orderedStops(Array.isArray(data) ? data : [])); })
+            .catch(() => { if (!cancelled) setLineStops([]); });
+        return () => { cancelled = true; };
+    }, [selectedLineId]);
 
     const loadExisting = useCallback((lineId) => {
         if (!lineId) { setExisting([]); return; }
@@ -888,6 +1224,54 @@ const RoutesTab = () => {
         }
     };
 
+    // Route to compare stops against: the editor if it has a path, else the line's only saved route.
+    const baseRoute = useMemo(() => {
+        if (points.length >= 2) return { coords: points.map((p) => [p.lng, p.lat]), id: saveTarget };
+        if (existing.length === 1) return { coords: existing[0].route?.coordinates ?? [], id: String(existing[0].id) };
+        return null;
+    }, [points, existing, saveTarget]);
+    const stopMatches = useMemo(
+        () => (baseRoute ? matchStopsToRoute(baseRoute.coords, lineStops) : null),
+        [baseRoute, lineStops],
+    );
+    const offRouteCount = stopMatches?.filter((m) => m && m.dist > OFF_ROUTE_M).length ?? 0;
+
+    const handleRerouteStop = async (index) => {
+        if (!baseRoute) {
+            addToast(existing.length ? 'Prvo otvori rutu koju menjaš (Uredi).' : 'Linija nema rutu — koristi „Generiši iz stanica”.', 'error');
+            return;
+        }
+        setStopBusy(index);
+        try {
+            const { coords, warnings } = await rerouteAtStops(baseRoute.coords, lineStops, [index]);
+            setPoints(coords.map(([lng, lat]) => ({ lat, lng })));
+            setSaveTarget(baseRoute.id ?? '');
+            setMode('edit');
+            if (warnings.length) addToast(`Ruta provedena, ali ${warnings[0]} — proveri pre čuvanja.`, 'error');
+            else addToast('Ruta provedena kroz stanicu. Proveri pa sačuvaj.', 'success');
+        } catch (e) {
+            addToast(`Greška: ${e.message}`, 'error');
+        }
+        setStopBusy(null);
+    };
+
+    const handleGenerateFromStops = async () => {
+        const waypoints = stopsToWaypoints(lineStops);
+        if (waypoints.length < 2) { addToast('Linija nema bar dve stanice sa koordinatama.', 'error'); return; }
+        if (points.length && !window.confirm('Zameniti trenutne tačke rutom kroz sve stanice?')) return;
+        setSnapping(true);
+        try {
+            const path = await generatePath(waypoints);
+            setPoints(path.map(([lng, lat]) => ({ lat, lng })));
+            if (!saveTarget && existing.length === 1) setSaveTarget(String(existing[0].id));
+            setMode('edit');
+            addToast(`Ruta generisana kroz ${waypoints.length} stanica. Proveri pa sačuvaj.`, 'success');
+        } catch (e) {
+            addToast(`Greška: ${e.message}`, 'error');
+        }
+        setSnapping(false);
+    };
+
     const handleSave = async () => {
         if (!selectedLineId) { addToast('Izaberi liniju.', 'error'); return; }
         if (points.length < 2) { addToast('Ruta mora imati bar dve tačke.', 'error'); return; }
@@ -940,7 +1324,7 @@ const RoutesTab = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <label className={winLabel} style={{ marginBottom: 0 }}>Linija:</label>
                 <select className="win-input" style={{ width: 'auto', flex: 1 }} value={selectedLineId}
-                    onChange={(e) => { setSelectedLineId(e.target.value); resetEditor(); }}>
+                    onChange={(e) => { setSelectedLineId(e.target.value); setLineStops([]); resetEditor(); }}>
                     <option value="">— Izaberi liniju —</option>
                     {lines.map((l) => (
                         <option key={l.id} value={l.id}>{l.number} – {l.lat_name} ({l.direction})</option>
@@ -960,6 +1344,29 @@ const RoutesTab = () => {
                 </div>
             )}
 
+            {selectedLineId && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <label style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <input type="checkbox" checked={showStops} onChange={(e) => setShowStops(e.target.checked)} />
+                        Prikaži stanice ({lineStops.length})
+                    </label>
+                    <button
+                        type="button"
+                        className={winBtn}
+                        onClick={handleGenerateFromStops}
+                        disabled={snapping || lineStops.length < 2}
+                        title="Napravi celu rutu po putevima kroz sve stanice linije, redom (OpenRouteService). Zameni trenutne tačke."
+                    >
+                        🚏 Generiši iz stanica
+                    </button>
+                    {offRouteCount > 0 && (
+                        <span style={{ fontSize: 11, color: '#b35900', fontWeight: 'bold' }}>
+                            ⚠ Van rute (&gt; {OFF_ROUTE_M} m): {offRouteCount} — klikni narandžastu stanicu
+                        </span>
+                    )}
+                </div>
+            )}
+
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                 <button type="button" className={mode === 'edit' ? winBtnSuccess : winBtn} onClick={() => setMode('edit')}>✏️ Uredi</button>
                 <button type="button" className={mode === 'delete' ? winBtnDanger : winBtn} onClick={() => setMode('delete')}>🗑 Obriši tačke</button>
@@ -974,6 +1381,7 @@ const RoutesTab = () => {
             <p style={{ fontSize: 11, margin: 0, opacity: 0.75 }}>
                 Postavi par tačaka pa <b>Generiši rutu</b> da prati puteve — zatim po potrebi doradi tačke.
                 Ili je nacrtaj ručno (prave linije) i sačuvaj bez generisanja.
+                Krugovi su stanice linije (narandžasti = van rute): klik na stanicu = provedi rutu kroz nju.
             </p>
 
             <div style={{ height: 340, border: '2px solid #808080', flexShrink: 0 }}>
@@ -983,6 +1391,9 @@ const RoutesTab = () => {
                     {referencePositions.map((r) => (
                         <Polyline key={`ref-${r.id}`} positions={r.positions} pathOptions={{ color: EXISTING_COLOR, opacity: 0.35, weight: 3 }} />
                     ))}
+                    {showStops && (
+                        <StopMarkers stops={lineStops} matches={stopMatches} onReroute={handleRerouteStop} busyIndex={stopBusy} />
+                    )}
                     {linePositions.length >= 2 && (
                         <Polyline
                             positions={linePositions}
