@@ -1,16 +1,8 @@
-import { LINES_ROUTES, LINES_LOCATIONS, LINES_LOCATIONS_DEPARTURES, TIMETABLE } from '../../utils/api';
+import { LINES_ROUTES, LINES_LOCATIONS, TIMETABLE } from '../../utils/api';
 import { position } from '../../utils/enums';
-import { getClosestStop } from '../../utils/helpers';
 import { createPlanner } from '../../utils/planner';
 
 const safeLocalStorage = typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-
-const loadRecentSearches = () => {
-    try {
-        const parsed = JSON.parse(safeLocalStorage.getItem('recentSearches'));
-        return Array.isArray(parsed) ? parsed : [];
-    } catch { return []; }
-};
 
 const loadFavourites = () => {
     try {
@@ -27,6 +19,7 @@ export const DEFAULT_MAP_VIEW = {
     selectedLine: null,
     selectedDirection: 'A',
     selectedStop: null,
+    hoverStop: null,
     journey: null,
     walkTo: null,
 };
@@ -39,8 +32,8 @@ const createLineSlice = (set, get) => ({
     line: null,
     data: [],
     linesLocations: [],
-    departures: [],
     selectedStopId: null,
+    stopPopup: null,
     isLoading: false,
     error: null,
     geoError: null,
@@ -59,13 +52,7 @@ const createLineSlice = (set, get) => ({
     timetables: {},
     timetableStatus: {},
     allLinesLocations: [],
-    closestStopInfo: null,
-    closestStopDepartures: [],
-    favouriteDepartures: {},
     favourites: loadFavourites(),
-    isSearchOpen: false,
-    searchQuery: '',
-    recentSearches: loadRecentSearches(),
 
     setCurrentLocation: (lat, lng) => set({ currentLocation: { lat, lng }, geoError: null }),
 
@@ -159,34 +146,6 @@ const createLineSlice = (set, get) => ({
     },
     isFavourite: (locationId) => get().favourites.includes(locationId),
 
-    openSearch: () => set({ isSearchOpen: true, sheetSnap: 'full' }),
-    closeSearch: () => set({ isSearchOpen: false, searchQuery: '' }),
-    setSearchQuery: (q) => set({ searchQuery: q }),
-
-    addRecentSearch: (item) => set((state) => {
-        const next = [item, ...state.recentSearches.filter(
-            (r) => !(r.type === item.type && r.id === item.id)
-        )].slice(0, 5);
-        safeLocalStorage.setItem('recentSearches', JSON.stringify(next));
-        return { recentSearches: next };
-    }),
-
-    selectStopFromSearch: (locationId, lat, lng) => {
-        const { fetchStopDepartures, closeSearch, addRecentSearch } = get();
-        addRecentSearch({ type: 'stop', id: locationId });
-        set({ mapCenter: { lat, lng }, mapZoom: 16 });
-        fetchStopDepartures(locationId);
-        closeSearch();
-    },
-
-    selectLineFromSearch: (lineId) => {
-        const { filterLineById, closeSearch, addRecentSearch } = get();
-        addRecentSearch({ type: 'line', id: lineId });
-        filterLineById(lineId);
-        closeSearch();
-        set({ sheetSnap: 'peek' });
-    },
-
     snapSheetTo: (snap) => set({ sheetSnap: snap }),
     updateActiveLine: (newId) => set({ activeLine: newId }),
     resetActiveLine: () => set({ activeLine: 1 }),
@@ -203,48 +162,6 @@ const createLineSlice = (set, get) => ({
         }
     },
 
-    fetchClosestStopDepartures: async () => {
-        const { linesLocations, currentLocation } = get();
-        const closest = getClosestStop(linesLocations, currentLocation);
-        if (!closest) return;
-
-        set({ closestStopInfo: closest });
-
-        try {
-            const results = await Promise.all(
-                closest.entries.map((entry) =>
-                    fetch(`${LINES_LOCATIONS_DEPARTURES}/${entry.id}`).then((r) => r.json()),
-                ),
-            );
-            set({ closestStopDepartures: results });
-        } catch {
-            set({ closestStopDepartures: [] });
-        }
-    },
-
-    fetchFavouriteDepartures: async () => {
-        const { allLinesLocations, favourites } = get();
-        if (!favourites.length || !allLinesLocations.length) return;
-
-        const results = {};
-        await Promise.all(
-            favourites.map(async (locationId) => {
-                const entries = allLinesLocations.filter((e) => e.locations?.id === locationId);
-                if (!entries.length) return;
-                try {
-                    const deps = await Promise.all(
-                        entries.map((e) =>
-                            fetch(`${LINES_LOCATIONS_DEPARTURES}/${e.id}`).then((r) => r.json()),
-                        ),
-                    );
-                    results[locationId] = deps;
-                } catch {
-                    results[locationId] = [];
-                }
-            }),
-        );
-        set({ favouriteDepartures: results });
-    },
     fetchLines: async () => {
         set({ isLoading: true, error: null });
         try {
@@ -306,21 +223,27 @@ const createLineSlice = (set, get) => ({
             set({ error: 'Nije moguće učitati linije. Proverite konekciju.', isLoading: false });
         }
     },
-    fetchDepartures: async (ids, locationId) => {
-        try {
-            const results = await Promise.all(
-                ids.map((id) => fetch(`${LINES_LOCATIONS_DEPARTURES}/${id}`).then((r) => r.json()))
-            );
-            set({ departures: results, selectedStopId: locationId });
-        } catch {
-            set({ departures: [], selectedStopId: locationId });
-        }
-    },
     fetchStopDepartures: (locationId) => {
         const { sheetSnap } = get();
         set({ selectedStopId: locationId, sheetSnap: sheetSnap === 'peek' ? 'half' : sheetSnap });
     },
     clearSelectedStop: () => set({ selectedStopId: null }),
+
+    openStopPopup: (locationId) => {
+        const location = get().allLinesLocations.find((entry) => entry?.locations?.id === locationId)?.locations;
+        if (!location) return;
+        get().setMapView({ selectedStop: locationId });
+        set({
+            stopPopup: locationId,
+            mapCenter: { lat: Number(location.lat), lng: Number(location.lng) },
+            mapZoom: Math.max(get().mapZoom, 16),
+        });
+    },
+    closeStopPopup: () => {
+        if (get().stopPopup == null) return;
+        get().setMapView({ selectedStop: null });
+        set({ stopPopup: null });
+    },
 
     fetchLinesLocations: async (lineId) => {
         const fullUrl = `${LINES_LOCATIONS}/${lineId}`;
@@ -331,10 +254,6 @@ const createLineSlice = (set, get) => ({
             const printable = await response.json();
 
             set({ linesLocations: printable, isLoading: false });
-            const { currentLocation, fetchClosestStopDepartures } = get();
-            if (currentLocation?.lat && currentLocation?.lng) {
-                fetchClosestStopDepartures();
-            }
         } catch {
             set({ error: 'Nije moguće učitati stanice. Proverite konekciju.', isLoading: false });
         }
@@ -368,10 +287,6 @@ const createLineSlice = (set, get) => ({
                     },
                     geoError: null,
                 });
-                const { linesLocations, fetchClosestStopDepartures } = get();
-                if (linesLocations.length > 0) {
-                    fetchClosestStopDepartures();
-                }
             },
             (err) => {
                 const messages = {

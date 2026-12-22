@@ -4,9 +4,11 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 
 import MapCameraControls from './MapCameraControls';
 import MapFit from './MapFit';
+import MapHoverTips from './MapHoverTips';
 import MapJourneyLayer from './MapJourneyLayer';
 import MapLabels from './MapLabels';
 import MapNetworkLayers, { HIT_LAYER_ID, STOPS_LAYER_ID } from './MapNetworkLayers';
+import MapStopPopup from './MapStopPopup';
 import MapUserLayer from './MapUserLayer';
 import { getHomeStyle, maplibregl, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED, TILES_BOUNDS } from './mapStyles';
 import { buildSampleJourney } from '../../../utils/sampleJourney';
@@ -31,6 +33,9 @@ const Map = ({ onStopClick, onLineClick }) => {
     const error = useStore((state) => state.error);
     const geoError = useStore((state) => state.geoError);
     const fetchAllLinesLocations = useStore((state) => state.fetchAllLinesLocations);
+    const openStopPopup = useStore((state) => state.openStopPopup);
+    const closeStopPopup = useStore((state) => state.closeStopPopup);
+    const storeHoverStop = useStore((state) => state.mapView.hoverStop);
 
     const mapRef = useRef(null);
     const [cursor, setCursor] = useState('');
@@ -72,6 +77,7 @@ const Map = ({ onStopClick, onLineClick }) => {
     const setMapView = useStore((state) => state.setMapView);
     const isDesktop = useMediaQuery('(min-width: 1024px)');
     const [hoverStopId, setHoverStopId] = useState(null);
+    const [hoverLine, setHoverLine] = useState(null);
 
     const selected = mode === 'line' ? selectedLine : null;
 
@@ -97,25 +103,35 @@ const Map = ({ onStopClick, onLineClick }) => {
     const handleClick = useCallback((event) => {
         const feature = event.features?.[0];
         if (feature?.layer?.id === STOPS_LAYER_ID) {
-            (onStopClick ?? fetchStopDepartures)(feature.properties.locationId);
+            const locationId = feature.properties.locationId;
+            if (isDesktop && !onStopClick) openStopPopup(locationId);
+            else (onStopClick ?? fetchStopDepartures)(locationId);
         } else if (feature?.layer?.id === HIT_LAYER_ID) {
             onLineClick?.(feature.properties.number);
+        } else if (isDesktop) {
+            closeStopPopup();
         }
-    }, [onStopClick, onLineClick, fetchStopDepartures]);
+    }, [isDesktop, onStopClick, onLineClick, fetchStopDepartures, openStopPopup, closeStopPopup]);
 
     const handleMouseMove = useCallback((event) => {
         const feature = event.features?.[0];
         const layerId = feature?.layer?.id;
         setCursor(layerId ? 'pointer' : '');
         setHoverStopId(layerId === STOPS_LAYER_ID ? feature.properties.locationId : null);
+        setHoverLine(
+            isDesktop && layerId === HIT_LAYER_ID
+                ? { number: feature.properties.number, lng: event.lngLat.lng, lat: event.lngLat.lat }
+                : null,
+        );
         if (mode === 'network' || mode === 'nearby') {
             setMapView({ highlightLine: layerId === HIT_LAYER_ID ? feature.properties.number : null });
         }
-    }, [mode, setMapView]);
+    }, [mode, setMapView, isDesktop]);
 
     const handleMouseLeave = useCallback(() => {
         setCursor('');
         setHoverStopId(null);
+        setHoverLine(null);
         if (mode === 'network' || mode === 'nearby') setMapView({ highlightLine: null });
     }, [mode, setMapView]);
 
@@ -184,12 +200,13 @@ const Map = ({ onStopClick, onLineClick }) => {
 
                 <MapNetworkLayers network={network} stopsOnLine={lineStops} />
                 <MapJourneyLayer />
-                <MapLabels
-                    hubs={hubs}
-                    terminals={lineStops.terminals}
-                    tooltip={hoverStopId != null ? stopsById.get(hoverStopId) : null}
+                <MapLabels hubs={hubs} terminals={lineStops.terminals} />
+                <MapHoverTips
+                    stop={stopsById.get(hoverStopId ?? storeHoverStop) ?? null}
+                    line={hoverLine}
                     colors={network.colors}
                 />
+                {isDesktop && <MapStopPopup />}
 
                 <MapUserLayer stopsById={stopsById} />
             </MapGL>

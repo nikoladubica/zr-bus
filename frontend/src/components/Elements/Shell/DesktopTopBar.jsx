@@ -3,6 +3,7 @@ import { NavLink } from 'react-router';
 
 import LanguageMenu from '../LanguageMenu';
 import LogoMark from './LogoMark';
+import TopBarSearch from './TopBarSearch';
 import { Icon } from '../../UI';
 import { SHELL_ROUTES } from './shellRoutes';
 import { useTheme } from '../../../context/ThemeContext.jsx';
@@ -76,19 +77,7 @@ const DesktopTopBar = () => {
                 </button>
             </nav>
 
-            <label className="flex-1 max-w-[440px] ml-auto h-11 flex items-center gap-2.5 px-3.5 rounded-[13px] bg-surface-2 text-ink-3 focus-within:ring-2 focus-within:ring-accent">
-                <Icon name="search" size={18} />
-                <input
-                    ref={searchRef}
-                    type="search"
-                    placeholder={t('shell.searchPlaceholder')}
-                    aria-label={t('shell.searchPlaceholder')}
-                    className="flex-1 min-w-0 p-0 border-0 bg-transparent outline-none text-ink text-[14.5px] font-medium placeholder:text-ink-3"
-                />
-                <kbd className="px-1.5 py-0.5 rounded-md bg-surface border border-hair text-ink-3 text-[11.5px] font-bold font-[inherit]">
-                    /
-                </kbd>
-            </label>
+            <TopBarSearch inputRef={searchRef} />
 
             <div className="flex items-center gap-1.5">
                 <LanguageMenu />

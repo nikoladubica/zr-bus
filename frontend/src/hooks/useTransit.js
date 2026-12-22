@@ -90,6 +90,7 @@ const useTransit = (day) => {
         colors,
         hasDepartures,
         departuresAt,
+        directions,
     };
 };
 

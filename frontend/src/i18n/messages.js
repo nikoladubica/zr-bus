@@ -52,7 +52,7 @@ const messages = {
     'shell.zoomOut': { lat: 'Udalji', en: 'Zoom out' },
     'shell.fit': { lat: 'Prikaži ceo grad', en: 'Show the whole city' },
 
-    'hint.explore': { lat: 'Pređite mišem preko linije da je istaknete', en: 'Hover a line to highlight it' },
+    'hint.explore': { lat: 'Pređite mišem preko linije da je pratite', en: 'Hover a line to trace it' },
     'hint.planner': { lat: 'Izaberite polazište i odredište', en: 'Pick a start and a destination' },
     'hint.lines': { lat: 'Izaberite liniju da vidite trasu', en: 'Pick a line to see its route' },
     'hint.saved': { lat: 'Vaša sačuvana mesta i stanice', en: 'Your saved places and stops' },
@@ -340,6 +340,45 @@ const messages = {
     'planner.pickStart': { lat: 'Izaberite polazište', en: 'Pick a starting point' },
     'planner.allowLocation': { lat: 'Uključi lokaciju', en: 'Turn on location' },
     'planner.loading': { lat: 'Tražim vezu…', en: 'Finding a connection…' },
+
+    'explore.eyebrow': { lat: 'Dobro došli u Zrenjanin', en: 'Welcome to Zrenjanin' },
+    'explore.title': {
+        lat: { one: 'Ceo grad na {n} liniji.', few: 'Ceo grad na {n} linije.', other: 'Ceo grad na {n} linija.' },
+        en: { one: 'The whole city on {n} line.', other: 'The whole city on {n} lines.' },
+    },
+    'explore.lead': {
+        lat: 'Istražite mrežu gradskog prevoza: pratite liniju od početka do kraja, otkrijte gde se preseda i naučite kako da stignete bilo gde.',
+        en: 'Explore the transit network: follow a line from start to end, find where to change and learn how to get anywhere.',
+    },
+    'explore.statLines': { lat: 'gradskih linija', en: 'city lines' },
+    'explore.statStops': { lat: 'stanica u mreži', en: 'stops in the network' },
+    'explore.statDepartures': { lat: 'polazaka radnim danom', en: 'departures on a workday' },
+    'explore.hubs': { lat: 'Glavna čvorišta', en: 'Main hubs' },
+    'explore.transfers': { lat: 'presedanja', en: 'transfers' },
+    'explore.allLines': { lat: 'Sve linije', en: 'All lines' },
+    'explore.lineMeta': {
+        lat: { one: '{n} stanica', few: '{n} stanice', other: '{n} stanica' },
+        en: { one: '{n} stop', other: '{n} stops' },
+    },
+    'explore.headway': { lat: 'na ~{n} min', en: 'every ~{n} min' },
+    'explore.firstTime': { lat: 'Prvi put u gradu?', en: 'First time in town?' },
+    'explore.guideLink': { lat: 'Vodič', en: 'Guide' },
+    'explore.guide1': { lat: 'Kako se vozi gradskim autobusom', en: 'How to ride the city bus' },
+    'explore.guide1Sub': { lat: 'Stanica, linija, smer – za 2 minuta', en: 'Stop, line, direction – in 2 minutes' },
+    'explore.guide2': { lat: 'Karte i cene', en: 'Tickets and fares' },
+    'explore.guide2Sub': { lat: 'Gde se kupuje i šta važi', en: 'Where to buy and what is valid' },
+    'explore.guide3': { lat: 'Od stanice do centra', en: 'From the station to the centre' },
+    'explore.guide3Sub': { lat: 'Stigli ste vozom ili autobusom? Ovuda.', en: 'Arrived by train or bus? This way.' },
+    'explore.loadError': { lat: 'Nije moguće učitati mrežu linija.', en: 'Could not load the line network.' },
+
+    'popup.close': { lat: 'Zatvori', en: 'Close' },
+    'popup.allDepartures': { lat: 'Svi polasci', en: 'All departures' },
+    'popup.howToGet': { lat: 'Kako stići ovde', en: 'How to get here' },
+    'popup.next': { lat: 'Sledeći polasci', en: 'Next departures' },
+
+    'search.places': { lat: 'Mesta', en: 'Places' },
+    'search.results': { lat: 'Rezultati pretrage', en: 'Search results' },
+    'search.lineTo': { lat: 'Linija {n}', en: 'Line {n}' },
 };
 
 export default messages;

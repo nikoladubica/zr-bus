@@ -1,6 +1,6 @@
 import PageHead from '../Elements/PageHead';
 import BlizuHome from '../Elements/Blizu/BlizuHome';
-import HomeSheetContent from '../Elements/HomeSheetContent';
+import ExploreHome from '../Elements/Explore/ExploreHome';
 import useLanguage from '../../hooks/useLanguage';
 import useMediaQuery from '../../hooks/useMediaQuery';
 
@@ -48,7 +48,7 @@ const Home = () => {
                 jsonLd={HOME_JSON_LD}
             />
             <h1 className="sr-only">ZR Bus — {t('home.title')}</h1>
-            {isDesktop ? <HomeSheetContent /> : <BlizuHome />}
+            {isDesktop ? <ExploreHome /> : <BlizuHome />}
         </>
     );
 };

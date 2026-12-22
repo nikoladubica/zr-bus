@@ -20,13 +20,14 @@ const MapNetworkLayers = ({ network, stopsOnLine }) => {
     const selectedLine = useStore((state) => state.mapView.selectedLine);
     const selectedDirection = useStore((state) => state.mapView.selectedDirection);
     const mapViewStop = useStore((state) => state.mapView.selectedStop);
+    const hoverStop = useStore((state) => state.mapView.hoverStop);
     const selectedStopId = useStore((state) => state.selectedStopId);
 
     const sel = mode === 'line' ? selectedLine : null;
     const journey = mode === 'journey';
     const hl = !sel && !journey ? highlightLine : null;
     const otherDirection = selectedDirection === 'B' ? 'A' : 'B';
-    const focusedStop = mapViewStop ?? selectedStopId ?? -1;
+    const focusedStop = hoverStop ?? mapViewStop ?? selectedStopId ?? -1;
 
     const layers = useMemo(() => {
         const isSel = ['==', NUMBER, sel ?? ''];
