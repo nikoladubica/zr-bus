@@ -31,6 +31,8 @@ const createLineSlice = (set, get) => ({
     data: [],
     selectedStopId: null,
     stopPopup: null,
+    selectedBusId: null,
+    selectedBusLine: null,
     isLoading: false,
     error: null,
     geoError: null,
@@ -41,6 +43,9 @@ const createLineSlice = (set, get) => ({
     mapCenter: position || { lat: null, lng: null },
     mapZoom: 13,
     mapIs3d: false,
+    city3d: false,
+    linesMuted: false,
+    stopLabelsHidden: false,
     sheetSnap: 'peek',
     mapInsets: { top: 0, right: 0, bottom: 0, left: 0 },
     mapView: DEFAULT_MAP_VIEW,
@@ -117,6 +122,12 @@ const createLineSlice = (set, get) => ({
     resetMapView: () => set({ mapView: DEFAULT_MAP_VIEW }),
 
     requestMapFit: (target) => set({ mapFit: { target, seq: (get().mapFit?.seq ?? 0) + 1 } }),
+
+    // Switching the city on or off tilts or flattens the map; tilting the map never switches the city.
+    setCity3d: (value) => set({ city3d: value, mapIs3d: value }),
+
+    toggleLinesMuted: () => set((state) => ({ linesMuted: !state.linesMuted })),
+    toggleStopLabels: () => set((state) => ({ stopLabelsHidden: !state.stopLabelsHidden })),
 
     setMapIs3d: (value) => {
         if (get().mapIs3d !== value) set({ mapIs3d: value });
@@ -230,6 +241,8 @@ const createLineSlice = (set, get) => ({
         get().setMapView({ selectedStop: locationId });
         set({
             stopPopup: locationId,
+            selectedBusId: null,
+            selectedBusLine: null,
             mapCenter: { lat: Number(location.lat), lng: Number(location.lng) },
             mapZoom: Math.max(get().mapZoom, 16),
         });
@@ -246,6 +259,12 @@ const createLineSlice = (set, get) => ({
         if (get().stopPopup == null) return;
         get().setMapView({ selectedStop: null });
         set({ stopPopup: null });
+    },
+
+    selectBus: (tripId, number = null) => {
+        if (get().selectedBusId === tripId) return;
+        if (tripId != null) get().closeStopPopup();
+        set({ selectedBusId: tripId, selectedBusLine: number });
     },
 
     getCurrentLocation: () => {

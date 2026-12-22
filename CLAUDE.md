@@ -36,7 +36,7 @@ zr-bus/
         ├── hooks/              useLanguage, useTransit, useTimetable, useNow, useMapNetwork, useTripPlan, ...
         ├── i18n/               messages.js (lat/cyr/en), transliterate.js, format.js
         ├── store/client/       Zustand store (createLineSlice, createPlacesSlice, createAuthSlice)
-        └── utils/              api.js, helpers.js, mapView.js (overlay API), planner/ (trip engine), walking.js, departures.js, plannerUrl.js
+        └── utils/              api.js, helpers.js, mapView.js (overlay API), planner/ (trip engine), simulation/ (3D buses by timetable), walking.js, departures.js, plannerUrl.js
 ```
 
 ## Dev Commands
@@ -73,7 +73,7 @@ Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_As
 
 One store (`store/client/useStore.js`) built from slices; always select with individual selectors.
 
-- `createLineSlice` — `data` (route geometry per line), `allLinesLocations` (stops per line), `timetables` / `timetableStatus` / `fetchTimetable(day)`, `getPlanner(day)`, `currentLocation`, `selectedStopId`, `stopPopup`, `favourites`, `kreni`, `sheetSnap`, `mapInsets`, `mapCenter` / `mapZoom` / `mapIs3d`
+- `createLineSlice` — `data` (route geometry per line), `allLinesLocations` (stops per line), `timetables` / `timetableStatus` / `fetchTimetable(day)`, `getPlanner(day)`, `currentLocation`, `selectedStopId`, `stopPopup`, `favourites`, `kreni`, `sheetSnap`, `mapInsets`, `mapCenter` / `mapZoom` / `mapIs3d` (camera tilt only) / `city3d` (3D grad: buses and simulation bar)
 - `mapView` (in `createLineSlice`) — `mode` (network|nearby|line|journey), `highlightLine`, `selectedLine`, `selectedDirection`, `selectedStop`, `hoverStop`, `journey`, `walkTo`; plus `mapFit` / `requestMapFit`
 - `createPlacesSlice` — saved places (`places`, `setPlace`, `removePlace`, `reorderPlaces`), persisted in localStorage `zrbus_places`
 - Planner state lives in the URL (`/planer?from=…&to=…&at=…&mode=arr`, see `utils/plannerUrl.js`); the engine is `utils/planner/` (`createPlanner(...).plan(from, to, {at, mode})`)
@@ -84,7 +84,7 @@ One store (`store/client/useStore.js`) built from slices; always select with ind
 
 ## Map
 
-MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps style, `Map/mapStyles.js`), light and dark. Default center: `45.38°N, 20.39°E`. Screens never touch map layers directly: they use the overlay API in `utils/mapView.js` (`mapView.set(patch)`, `.get()`, `.reset()`, `.fit('core'|'all'|'journey'|bbox)`), which writes the store `mapView` that `Map/` layers render. Camera padding comes from `mapInsets` (sheet or panel size). Camera animation is skipped under `prefers-reduced-motion` (do not pass `essential: true`). Leaflet remains only in the admin pages (Admin, SurveyCapture, SurveyReview).
+MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps style, `Map/mapStyles.js`), light and dark. Default center: `45.38°N, 20.39°E`. Screens never touch map layers directly: they use the overlay API in `utils/mapView.js` (`mapView.set(patch)`, `.get()`, `.reset()`, `.fit('core'|'all'|'journey'|bbox)`), which writes the store `mapView` that `Map/` layers render. Camera padding comes from `mapInsets` (sheet or panel size). Camera animation is skipped under `prefers-reduced-motion` (do not pass `essential: true`). While "3D grad" (`city3d`) is on, on desktop, `Map/MapBusLayer.jsx` draws buses driven by `utils/simulation/` (always the weekday timetable, not live data); it writes positions straight to the map source each frame, never to React or Zustand. The simulated time lives in `simClock` (`utils/simulation/clock.js`), which knows nothing about buses. Leaflet remains only in the admin pages (Admin, SurveyCapture, SurveyReview).
 
 ## Accessibility and SEO
 

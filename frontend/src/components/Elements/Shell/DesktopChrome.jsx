@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import DesktopMapControls from './DesktopMapControls';
 import DesktopTopBar from './DesktopTopBar';
 import MapLegend from './MapLegend';
+import SimulationBar from './SimulationBar';
 import { DESKTOP_INSETS } from './shellRoutes';
 import useLanguage from '../../../hooks/useLanguage';
 import useStore from '../../../store/client/useStore';
@@ -11,7 +12,7 @@ const HINT_KEY = 'zrbus_hint_explore_seen';
 
 const DesktopChrome = ({ route, children }) => {
     const { t } = useLanguage();
-    const is3d = useStore((state) => state.mapIs3d);
+    const city3d = useStore((state) => state.city3d);
     const setMapInsets = useStore((state) => state.setMapInsets);
 
     const highlightLine = useStore((state) => state.mapView.highlightLine);
@@ -33,13 +34,10 @@ const DesktopChrome = ({ route, children }) => {
         <>
             <DesktopTopBar />
 
-            {is3d && (
-                <p
-                    role="status"
-                    className="absolute z-30 top-[78px] left-1/2 -translate-x-1/2 m-0 px-3.5 py-1.5 rounded-full bg-ink text-surface text-[12.5px] font-bold whitespace-nowrap"
-                >
-                    {t('shell.building3d')}
-                </p>
+            {city3d && (
+                <div className="absolute z-[15] top-[84px] left-[452px] right-[140px] flex justify-center pointer-events-none">
+                    <SimulationBar />
+                </div>
             )}
 
             <div className="absolute z-20 top-[84px] left-4 bottom-4 w-[420px] flex flex-col overflow-hidden bg-surface rounded-panel shadow-pop">
