@@ -8,6 +8,8 @@ import useStore from '../../../store/client/useStore';
 export const STOPS_LAYER_ID = 'stops';
 export const HIT_LAYER_ID = 'network-hit';
 
+const MUTED_OPACITY = 0.12;
+
 const NUMBER = ['get', 'number'];
 const DIRECTION = ['coalesce', ['get', 'direction'], ''];
 const ROUND = { 'line-join': 'round', 'line-cap': 'round' };
@@ -16,7 +18,8 @@ const MapNetworkLayers = ({ network, stopsOnLine }) => {
     const { theme } = useTheme();
     const colors = MAP_COLORS[theme === 'dark' ? 'dark' : 'light'];
     const mode = useStore((state) => state.mapView.mode);
-    const highlightLine = useStore((state) => state.mapView.highlightLine);
+    const highlightLine = useStore((state) => state.mapView.highlightLine ?? state.selectedBusLine);
+    const linesMuted = useStore((state) => state.linesMuted);
     const selectedLine = useStore((state) => state.mapView.selectedLine);
     const selectedDirection = useStore((state) => state.mapView.selectedDirection);
     const mapViewStop = useStore((state) => state.mapView.selectedStop);
@@ -48,11 +51,14 @@ const MapNetworkLayers = ({ network, stopsOnLine }) => {
             casingOpacity = 0;
         } else if (sel) {
             width = ['case', isSel, 6, 3];
-            colorOpacity = ['case', isSel, 1, 0.22];
+            colorOpacity = ['case', isSel, 1, linesMuted ? MUTED_OPACITY : 0.22];
             casingOpacity = ['case', isSel, 0.9, 0];
         } else if (hl) {
-            colorOpacity = ['case', isHl, 1, 0.12];
+            colorOpacity = ['case', isHl, 1, MUTED_OPACITY];
             casingOpacity = ['case', isHl, 0.9, 0];
+        } else if (linesMuted) {
+            colorOpacity = MUTED_OPACITY;
+            casingOpacity = 0;
         }
         const casingWidth = Array.isArray(width) ? ['case', isSel, 9.5, 6.5] : width + 3.5;
 
@@ -109,7 +115,7 @@ const MapNetworkLayers = ({ network, stopsOnLine }) => {
                 },
             },
         };
-    }, [sel, hl, journey, otherDirection, focusedStop, stopsOnLine, colors]);
+    }, [sel, hl, journey, otherDirection, focusedStop, stopsOnLine, colors, linesMuted]);
 
     return (
         <>

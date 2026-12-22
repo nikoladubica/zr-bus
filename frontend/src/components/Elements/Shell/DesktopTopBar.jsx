@@ -17,8 +17,8 @@ const DesktopTopBar = () => {
     const { t } = useLanguage();
     const { theme, toggleTheme } = useTheme();
     const { canInstall, install } = usePwaInstall();
-    const is3d = useStore((state) => state.mapIs3d);
-    const setMapIs3d = useStore((state) => state.setMapIs3d);
+    const city3d = useStore((state) => state.city3d);
+    const setCity3d = useStore((state) => state.setCity3d);
     const searchRef = useRef(null);
 
     useEffect(() => {
@@ -63,10 +63,10 @@ const DesktopTopBar = () => {
                 ))}
                 <button
                     type="button"
-                    aria-pressed={is3d}
-                    onClick={() => setMapIs3d(!is3d)}
+                    aria-pressed={city3d}
+                    onClick={() => setCity3d(!city3d)}
                     className={`${navItem} cursor-pointer ${
-                        is3d ? 'bg-accent-soft text-accent' : 'bg-transparent text-ink-2 hover:bg-surface-2'
+                        city3d ? 'bg-accent-soft text-accent' : 'bg-transparent text-ink-2 hover:bg-surface-2'
                     }`}
                 >
                     <Icon name="cube" size={18} />
