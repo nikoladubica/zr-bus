@@ -12,11 +12,13 @@ const { render } = await import('./.vite-ssg-temp/entry-server.mjs');
 const templatePath = path.join(distDir, 'index.html.tpl');
 const indexHtml = await fs.readFile(templatePath, 'utf-8');
 
-const staticRoutes = ['/', '/o-nama', '/red-voznje'];
+const staticRoutes = ['/', '/planer', '/linije', '/sacuvano', '/vodic', '/o-nama', '/red-voznje'];
 const noindexRoutes = ['/prijava'];
+const sitemapExcluded = new Set(['/sacuvano']);
 
 let allLines = [];
 let lineRoutes = [];
+let lineNumberRoutes = [];
 try {
     const res = await fetch(`${apiUrl}/lines`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -24,6 +26,13 @@ try {
     lineRoutes = allLines
         .filter((l) => (l.category ?? 'city') === 'city')
         .map((l) => `/red-voznje/${l.id}`);
+    lineNumberRoutes = [
+        ...new Set(
+            allLines
+                .filter((l) => (l.category ?? 'city') === 'city' && l.number != null)
+                .map((l) => String(l.number).toLowerCase()),
+        ),
+    ].map((number) => `/linije/${number}`);
 } catch (err) {
     console.warn('[SSG] Could not fetch /lines — building with static routes only:', err.message);
 }
@@ -34,7 +43,7 @@ const corridorRoutes = [
     '/autobus/beograd-zrenjanin',
     '/autobus/kikinda-zrenjanin',
 ];
-const allRoutes = [...staticRoutes, ...lineRoutes, ...corridorRoutes];
+const allRoutes = [...staticRoutes, ...lineNumberRoutes, ...lineRoutes, ...corridorRoutes];
 
 for (const routePath of noindexRoutes) {
     try {
@@ -152,6 +161,8 @@ function extractAndStripHeadTags(html) {
     return { tags, stripped };
 }
 
+const rendered = [];
+
 for (const routePath of allRoutes) {
     try {
         const loaderData = await fetchLoaderData(routePath);
@@ -171,6 +182,9 @@ for (const routePath of allRoutes) {
             if (otherTags.length > 0) {
                 page = page
                     .replace(/<meta\s+name="description"[^>]*\/>/gi, '')
+                    .replace(/<meta\s+name="robots"[^>]*\/>/gi, '')
+                    .replace(/<meta\s+property="og:image"[^>]*\/>/gi, '')
+                    .replace(/<meta\s+name="twitter:image"[^>]*\/>/gi, '')
                     .replace(/<meta\s+property="og:title"[^>]*\/>/gi, '')
                     .replace(/<meta\s+property="og:description"[^>]*\/>/gi, '')
                     .replace(/<meta\s+property="og:url"[^>]*\/>/gi, '')
@@ -190,10 +204,23 @@ for (const routePath of allRoutes) {
 
         await fs.mkdir(outDir, { recursive: true });
         await fs.writeFile(path.join(outDir, 'index.html'), page, 'utf-8');
+        rendered.push(routePath);
         console.log(`[SSG] rendered ${routePath}`);
     } catch (err) {
         console.error(`[SSG] failed to render ${routePath}:`, err.message);
     }
 }
+
+const today = new Date().toISOString().slice(0, 10);
+const sitemapEntries = rendered
+    .filter((routePath) => !sitemapExcluded.has(routePath))
+    .map((routePath) => `  <url>\n    <loc>${siteUrl}${routePath === '/' ? '/' : routePath}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`)
+    .join('\n');
+await fs.writeFile(
+    path.join(distDir, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries}\n</urlset>\n`,
+    'utf-8',
+);
+console.log(`[SSG] sitemap.xml with ${rendered.length - sitemapExcluded.size} urls`);
 
 console.log('[SSG] Done.');

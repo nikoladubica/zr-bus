@@ -18,13 +18,32 @@ export class SitemapService {
 
         const staticUrls = [
             `${siteUrl}/`,
+            `${siteUrl}/planer`,
+            `${siteUrl}/linije`,
+            `${siteUrl}/vodic`,
             `${siteUrl}/o-nama`,
             `${siteUrl}/red-voznje`,
+            `${siteUrl}/autobus/novi-sad-zrenjanin`,
+            `${siteUrl}/autobus/zrenjanin-novi-sad`,
+            `${siteUrl}/autobus/beograd-zrenjanin`,
+            `${siteUrl}/autobus/kikinda-zrenjanin`,
         ];
 
-        const lineUrls = lines.map((line) => `${siteUrl}/red-voznje/${line.id}`);
+        const cityLines = lines.filter(
+            (line) => (line.category ?? 'city') === 'city',
+        );
+        const numberUrls = [
+            ...new Set(
+                cityLines
+                    .filter((line) => line.number != null)
+                    .map((line) => String(line.number).toLowerCase()),
+            ),
+        ].map((number) => `${siteUrl}/linije/${number}`);
+        const lineUrls = cityLines.map(
+            (line) => `${siteUrl}/red-voznje/${line.id}`,
+        );
 
-        const allUrls = [...staticUrls, ...lineUrls];
+        const allUrls = [...staticUrls, ...numberUrls, ...lineUrls];
 
         const urlEntries = allUrls
             .map(

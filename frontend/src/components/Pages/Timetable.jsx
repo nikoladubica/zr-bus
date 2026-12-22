@@ -1,32 +1,48 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
-import { useParams, NavLink } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
-import Header from '../Elements/Header/Header';
 import PageHead from '../Elements/PageHead';
-import { useScript } from '../../context/ScriptContext.jsx';
-import { useTheme } from '../../context/ThemeContext.jsx';
-import { useRetro } from '../../context/RetroContext.jsx';
+import { Eyebrow, Icon, LineBadge, SegmentedControl } from '../UI';
+import useLanguage from '../../hooks/useLanguage';
+import useHydrated from '../../hooks/useHydrated';
+import useNow from '../../hooks/useNow';
 import { useSSGData } from '../../context/SSGDataContext.jsx';
 import useStore from '../../store/client/useStore';
 import { LINES_LOCATIONS, LINES_LOCATIONS_DEPARTURES } from '../../utils/api';
+import { belgradeDayType, belgradeMinuteOfDay } from '../../utils/planner';
 
-const DAY_LABELS = {
-    latin: { workday: 'Radni dan', saturday: 'Subota', sunday: 'Nedelja' },
-    cyrillic: { workday: 'Радни дан', saturday: 'Субота', sunday: 'Недеља' },
-};
-
-const todayDayType = () => {
-    const d = new Date().getDay();
-    if (d === 0) return 'sunday';
-    if (d === 6) return 'saturday';
-    return 'workday';
-};
+const DAY_TYPES = ['workday', 'saturday', 'sunday'];
 
 const destLabel = (name, direction) => {
     if (!name) return '';
     const parts = name.split(/\s*[–—-]\s*/);
     if (parts.length < 2) return name;
     return direction === 'A' ? parts[parts.length - 1].trim() : parts[0].trim();
+};
+
+const byNumber = (a, b) =>
+    parseInt(a[0].number, 10) - parseInt(b[0].number, 10) || String(a[0].number).localeCompare(String(b[0].number));
+
+const toMinutes = (time) => {
+    const [h, m] = time.split(':').map(Number);
+    return h * 60 + m;
+};
+
+const timesForStop = (departures, entryId, tab) =>
+    (departures[entryId] || [])
+        .filter((d) => d.day_type === tab || d.day_type === 'everyday' || (!d.day_type && tab === 'workday'))
+        .map((d) => d.departure?.slice(0, 5))
+        .filter(Boolean)
+        .sort();
+
+const groupByHour = (times) => {
+    const hours = new Map();
+    times.forEach((time) => {
+        const hour = time.slice(0, 2);
+        if (!hours.has(hour)) hours.set(hour, []);
+        hours.get(hour).push(time);
+    });
+    return [...hours.entries()];
 };
 
 const SITE_URL = import.meta.env.VITE_SITE_URL ?? 'https://zrbus.ddns.net';
@@ -86,54 +102,48 @@ const buildLineJsonLd = (line, stops, siteUrl) => [
 
 const Timetable = () => {
     const { lineId } = useParams();
-    const { script } = useScript();
-    const { theme } = useTheme();
-    const { retro } = useRetro();
-    const isCyrillic = script === 'cyrillic';
+    const [params] = useSearchParams();
+    const navigate = useNavigate();
+    const { t, name } = useLanguage();
     const ssgData = useSSGData();
+    const now = useNow();
 
     const data = useStore((s) => s.data);
     const fetchLines = useStore((s) => s.fetchLines);
 
-    const [selectedLineId, setSelectedLineId] = useState(() =>
-        lineId ? parseInt(lineId, 10) : null,
-    );
     const [stops, setStops] = useState(() => ssgData?.stops ?? []);
     const [departures, setDepartures] = useState(() => ssgData?.departures ?? {});
     const [isLoading, setIsLoading] = useState(false);
-    const [activeTab, setActiveTab] = useState(todayDayType);
-    const [contentVisible, setContentVisible] = useState(true);
-    const switchTimeout = useRef(null);
+    const [tabChoice, setTabChoice] = useState(null);
+    const mounted = useHydrated();
+    const ssgPending = useRef(true);
 
-    const handleLineSelect = (newLineId) => {
-        if (newLineId === selectedLineId) return;
-        clearTimeout(switchTimeout.current);
-        setContentVisible(false);
-        switchTimeout.current = setTimeout(
-            () => setSelectedLineId(newLineId),
-            300,
-        );
-    };
+    const lineGroups = useMemo(() => [...data].filter((group) => group?.length).sort(byNumber), [data]);
 
-    useEffect(() => () => clearTimeout(switchTimeout.current), []);
-
-    useEffect(() => {
-        if (!isLoading) setContentVisible(true);
-    }, [isLoading]);
+    const requestedId = lineId ? parseInt(lineId, 10) : null;
+    const requestedGroup = useMemo(
+        () => data.find((group) => group.some((d) => d.line_id === requestedId)),
+        [data, requestedId],
+    );
+    const smer = params.get('smer');
+    const activeGroup = requestedGroup ?? (requestedId ? undefined : lineGroups[0]);
+    const selectedLineId = useMemo(() => {
+        if (requestedId && !activeGroup) return requestedId;
+        const byDirection = smer ? activeGroup?.find((d) => d.direction === smer) : null;
+        return byDirection?.line_id ?? (requestedId ?? activeGroup?.[0]?.line_id ?? null);
+    }, [requestedId, activeGroup, smer]);
+    const isBidirectional = activeGroup?.length === 2;
 
     useEffect(() => {
         if (data.length === 0) fetchLines();
     }, []);
 
     useEffect(() => {
-        if (!selectedLineId && data.length > 0) {
-            setSelectedLineId(data[0][0].line_id);
-        }
-    }, [data, selectedLineId]);
-
-    useEffect(() => {
         if (!selectedLineId) return;
-        if (ssgData?.stops?.length > 0 && String(selectedLineId) === String(lineId)) return;
+        if (ssgPending.current) {
+            ssgPending.current = false;
+            if (ssgData?.stops?.length > 0 && String(ssgData.line?.id) === String(selectedLineId)) return;
+        }
 
         let cancelled = false;
 
@@ -148,17 +158,13 @@ const Timetable = () => {
                 return;
             }
             const stopsData = await resp.json();
-            const sorted = [...stopsData].sort(
-                (a, b) => a.stop_number - b.stop_number,
-            );
+            const sorted = [...stopsData].sort((a, b) => a.stop_number - b.stop_number);
             if (cancelled) return;
             setStops(sorted);
 
             const depResults = await Promise.all(
                 sorted.map((entry) =>
-                    fetch(`${LINES_LOCATIONS_DEPARTURES}/${entry.id}`).then(
-                        (r) => r.json(),
-                    ),
+                    fetch(`${LINES_LOCATIONS_DEPARTURES}/${entry.id}`).then((r) => r.json()),
                 ),
             );
             if (cancelled) return;
@@ -176,38 +182,27 @@ const Timetable = () => {
         };
     }, [selectedLineId]);
 
-    const activeGroup = useMemo(
-        () =>
-            data.find((group) =>
-                group.some((d) => d.line_id === selectedLineId),
-            ),
-        [data, selectedLineId],
+    const today = mounted ? belgradeDayType(now) : 'workday';
+    const activeTab = tabChoice ?? today;
+
+    const requestedStop = parseInt(params.get('stanica'), 10);
+    const selectedStop =
+        stops.find((entry) => entry.id === requestedStop) ?? stops[0] ?? null;
+
+    const stopTimes = useMemo(
+        () => (selectedStop ? timesForStop(departures, selectedStop.id, activeTab) : []),
+        [selectedStop, departures, activeTab],
     );
-    const isBidirectional = activeGroup?.length === 2;
+    const hourRows = useMemo(() => groupByHour(stopTimes), [stopTimes]);
 
-    const availableTabs = useMemo(() => {
-        const all = Object.values(departures).flat();
-        const hasDayType = all.some((d) => d.day_type);
-        if (!hasDayType) return null;
-        const types = new Set(all.map((d) => d.day_type));
-        return ['workday', 'saturday', 'sunday'].filter((t) => types.has(t));
-    }, [departures]);
-
-    const stopName = (loc) =>
-        (isCyrillic ? loc?.cyr_name : loc?.lat_name) || loc?.lat_name || '';
-
-    const formatTime = (t) => t?.slice(0, 5) ?? '';
-
-    const timesForStop = (entryId) => {
-        const deps = departures[entryId] || [];
-        const filtered = availableTabs
-            ? deps.filter((d) => d.day_type === activeTab)
-            : deps;
-        return filtered.map((d) => formatTime(d.departure)).sort();
-    };
+    const nowMin = belgradeMinuteOfDay(now);
+    const nextTime =
+        mounted && activeTab === today
+            ? stopTimes.find((time) => toMinutes(time) >= nowMin) ?? null
+            : null;
 
     const activeLine = activeGroup?.[0] ?? ssgData?.line ?? null;
-
+    const activeVariant = activeGroup?.find((d) => d.line_id === selectedLineId) ?? activeLine;
     const lineIdForMeta = activeLine?.line_id ?? activeLine?.id ?? lineId;
 
     const pageTitle = activeLine
@@ -218,9 +213,7 @@ const Timetable = () => {
         ? `Red vožnje za liniju ${activeLine.number} u Zrenjaninu — stanice, polasci i smerovi A/B.`
         : 'Red vožnje za sve gradske autobuske linije u Zrenjaninu (NetBus).';
 
-    const canonicalPath = activeLine
-        ? `/red-voznje/${lineIdForMeta}`
-        : '/red-voznje';
+    const canonicalPath = activeLine ? `/red-voznje/${lineIdForMeta}` : '/red-voznje';
 
     const jsonLd = activeLine
         ? buildLineJsonLd(
@@ -232,6 +225,32 @@ const Timetable = () => {
             ? buildItemListJsonLd(data, ssgData?.lines)
             : null;
 
+    const go = (nextLineId, direction, stopId) => {
+        const query = new URLSearchParams();
+        if (direction) query.set('smer', direction);
+        if (stopId) query.set('stanica', stopId);
+        const qs = query.toString();
+        navigate(`/red-voznje/${nextLineId}${qs ? `?${qs}` : ''}`, { replace: true });
+    };
+
+    const handleLine = (group) => {
+        if (group.some((d) => d.line_id === selectedLineId)) return;
+        go(group[0].line_id, null, null);
+    };
+
+    const handleDirection = (id) => {
+        const dir = activeGroup.find((d) => d.line_id === id);
+        go(activeGroup[0].line_id, dir?.direction, null);
+    };
+
+    const handleStop = (e) => {
+        go(activeGroup?.[0]?.line_id ?? lineId, activeVariant?.direction, e.target.value);
+    };
+
+    const variantIndex = Math.max(0, activeGroup?.findIndex((d) => d.line_id === selectedLineId) ?? 0);
+    const dayOptions = DAY_TYPES.map((type) => ({ value: type, label: t(`day.${type}`) }));
+    const color = activeLine?.hex_color;
+
     return (
         <>
             <PageHead
@@ -240,204 +259,171 @@ const Timetable = () => {
                 canonical={canonicalPath}
                 jsonLd={jsonLd}
             />
-            <div
-                className={`flex flex-col h-screen ${retro ? '' : (`dark:bg-[#222222] bg-white/95 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`)}`}
-                style={retro ? { background: '#c0c0c0' } : {}}
-            >
-                <div className={retro ? 'shrink-0 border-b border-[#808080]' : 'shrink-0 border-b dark:border-white/10 border-black/10'}>
-                    <Header />
-                </div>
 
-                <div className={`flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] ${retro ? 'retro-scroll' : ''}`}>
-                    <div className="max-w-3xl w-full mx-auto px-4 py-6 flex flex-col gap-6">
-                        <NavLink
-                            to="/"
-                            className={retro ? 'self-start text-sm' : 'self-start text-sm dark:text-white/50 text-gray-500 dark:hover:text-white/80 hover:text-gray-800 transition-colors'}
-                        >
-                            ← {isCyrillic ? 'Почетна' : 'Početna'}
-                        </NavLink>
+            <Eyebrow>{t('timetable.eyebrow')}</Eyebrow>
+            <div className="mt-1 flex items-center gap-3">
+                {activeLine && <LineBadge number={activeLine.number} color={color} size="lg" />}
+                <h1 className="m-0 min-w-0 text-[26px]! leading-[1.1] font-extrabold tracking-[-0.03em] text-ink">
+                    {activeLine ? name(activeVariant ?? activeLine) : t('timetable.title')}
+                </h1>
+            </div>
 
-                        <h1 className={retro ? 'text-xl font-bold text-left' : 'text-xl font-bold dark:text-white text-gray-900 text-left'}>
-                            {isCyrillic ? 'Редови вожње' : 'Redovi vožnje'}
-                        </h1>
+            {lineGroups.length > 0 && (
+                <section className="mt-5" aria-label={t('timetable.pickLine')}>
+                    <Eyebrow className="mb-2">{t('timetable.pickLine')}</Eyebrow>
+                    <div className="flex flex-wrap gap-2">
+                        {lineGroups.map((group) => {
+                            const isActive = group.some((d) => d.line_id === selectedLineId);
+                            return (
+                                <button
+                                    key={group[0].line_id}
+                                    type="button"
+                                    aria-pressed={isActive}
+                                    aria-label={`${t('map.line')} ${group[0].number}`}
+                                    onClick={() => handleLine(group)}
+                                    className={`cursor-pointer rounded-[11px] border-0 bg-transparent p-[3px] ${
+                                        isActive ? 'ring-2 ring-ink' : 'opacity-80 hover:opacity-100'
+                                    }`}
+                                >
+                                    <LineBadge number={group[0].number} color={group[0].hex_color} />
+                                </button>
+                            );
+                        })}
+                    </div>
+                </section>
+            )}
 
-                        {data.length > 0 && (
-                            <div className="flex flex-col gap-2">
-                                <p className={retro ? 'text-xs font-medium text-left uppercase tracking-wide' : 'text-xs font-medium text-left uppercase tracking-wide dark:text-white/40 text-gray-400'}>
-                                    {isCyrillic
-                                        ? 'Изаберите линију'
-                                        : 'Izaberite liniju'}
-                                </p>
-                                <div className="flex items-center gap-1.5 overflow-x-auto md:overflow-x-visible md:flex-wrap pb-0.5 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
-                                    {data.map((group) => {
-                                        const line = group[0];
-                                        const isActive = group.some(
-                                            (d) => d.line_id === selectedLineId,
-                                        );
-                                        return (
-                                            <button
-                                                key={line.line_id}
-                                                onClick={() =>
-                                                    handleLineSelect(line.line_id)
-                                                }
-                                                className={retro
-                                                    ? `win-btn flex items-center gap-1.5 shrink-0 select-none ${isActive ? 'pressed' : ''}`
-                                                    : `flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-semibold shrink-0 transition-all select-none ${
-                                                        isActive
-                                                            ? 'text-white shadow-sm'
-                                                            : 'dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 border dark:text-white text-gray-800 dark:hover:bg-white/10 hover:bg-black/10'
-                                                    }`
-                                                }
-                                                style={
-                                                    isActive && !retro
-                                                        ? { backgroundColor: line.hex_color }
-                                                        : {}
-                                                }
-                                            >
-                                                <span
-                                                    className="w-2 h-2 rounded-full shrink-0"
-                                                    style={{
-                                                        backgroundColor: !isActive
-                                                            ? line.hex_color
-                                                            : (retro ? line.hex_color : '#ffffff'),
-                                                    }}
-                                                />
-                                                {line.number}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
+            {isBidirectional && (
+                <section className="mt-5" aria-label={t('timetable.direction')}>
+                    <Eyebrow className="mb-2">{t('timetable.direction')}</Eyebrow>
+                    <SegmentedControl
+                        value={selectedLineId}
+                        onChange={handleDirection}
+                        options={activeGroup.map((dir) => ({
+                            value: dir.line_id,
+                            label: `→ ${destLabel(name(dir), dir.direction)}`,
+                        }))}
+                    />
+                </section>
+            )}
 
-                                {isBidirectional && activeGroup && (
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                        {activeGroup.map((dir) => {
-                                            const isDirActive =
-                                                dir.line_id === selectedLineId;
-                                            const name = isCyrillic
-                                                ? dir.cyr_name
-                                                : dir.lat_name;
-                                            return (
-                                                <button
-                                                    key={dir.line_id}
-                                                    onClick={() =>
-                                                        handleLineSelect(
-                                                            dir.line_id,
-                                                        )
-                                                    }
-                                                    className={retro
-                                                        ? `win-btn flex items-center gap-1 shrink-0 select-none ${isDirActive ? 'pressed' : ''}`
-                                                        : `flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium shrink-0 transition-colors border select-none ${
-                                                            isDirActive
-                                                                ? 'text-white border-transparent'
-                                                                : 'dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 dark:text-white/60 text-gray-500 dark:hover:bg-white/10 hover:bg-black/10'
-                                                        }`
-                                                    }
-                                                    style={
-                                                        isDirActive && !retro
-                                                            ? { backgroundColor: activeGroup[0].hex_color }
-                                                            : {}
-                                                    }
-                                                >
-                                                    <span className="opacity-60">
-                                                        →
-                                                    </span>
-                                                    {destLabel(name, dir.direction)}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
+            {(selectedLineId || stops.length > 0) && (
+                <section className="mt-5" aria-label={t('timetable.day')}>
+                    <Eyebrow className="mb-2">{t('timetable.day')}</Eyebrow>
+                    <SegmentedControl value={activeTab} onChange={setTabChoice} options={dayOptions} />
+                </section>
+            )}
+
+            {isLoading && <p className="py-10 text-center text-sm text-ink-3">{t('common.loading')}</p>}
+
+            {!isLoading && stops.length > 0 && (
+                <>
+                    <section className="mt-5">
+                        <label htmlFor="timetable-stop">
+                            <Eyebrow className="mb-2">{t('timetable.stop')}</Eyebrow>
+                        </label>
+                        <div className="relative">
+                            <select
+                                id="timetable-stop"
+                                value={selectedStop?.id ?? ''}
+                                onChange={handleStop}
+                                className="h-12 w-full cursor-pointer appearance-none rounded-control border-0 bg-surface-2 pl-3.5 pr-10 text-[15px] font-bold text-ink"
+                            >
+                                {stops.map((entry, idx) => (
+                                    <option key={entry.id} value={entry.id}>
+                                        {idx + 1}. {name(entry.locations)}
+                                    </option>
+                                ))}
+                            </select>
+                            <Icon name="chevDown" size={18} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+                        </div>
+                    </section>
+
+                    <section className="mt-5">
+                        {hourRows.length > 0 ? (
+                            <>
+                                {nextTime && (
+                                    <p className="m-0 mb-2 text-sm font-bold text-accent tnum">
+                                        {t('timetable.next', { time: nextTime })}
+                                    </p>
                                 )}
+                                <div className="overflow-hidden rounded-card bg-surface-2">
+                                    <div className="grid grid-cols-[56px_1fr] border-b border-hair px-3.5 py-2">
+                                        <Eyebrow className="text-[10.5px]">{t('timetable.hourCol')}</Eyebrow>
+                                        <Eyebrow className="text-[10.5px]">{t('timetable.minutesCol')}</Eyebrow>
+                                    </div>
+                                    <ol className="m-0 list-none p-0">
+                                        {hourRows.map(([hour, times]) => (
+                                            <li
+                                                key={hour}
+                                                className="grid grid-cols-[56px_1fr] items-baseline border-b border-hair px-3.5 py-2.5 last:border-b-0"
+                                            >
+                                                <b className="text-lg font-extrabold text-ink tnum">{hour}</b>
+                                                <span className="flex flex-wrap gap-x-1 gap-y-1.5">
+                                                    {times.map((time) => (
+                                                        <span
+                                                            key={time}
+                                                            className={`rounded-lg px-2 py-0.5 text-[15px] font-bold tnum ${
+                                                                time === nextTime
+                                                                    ? 'bg-accent text-accent-ink'
+                                                                    : 'text-ink-2'
+                                                            }`}
+                                                        >
+                                                            {time.slice(3)}
+                                                        </span>
+                                                    ))}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                </div>
+                            </>
+                        ) : (
+                            <div className="rounded-card bg-surface-2 px-4 py-6 text-center">
+                                <p className="m-0 text-base font-extrabold text-ink">{t('timetable.notEntered')}</p>
                             </div>
                         )}
+                        <p className="m-0 mt-2 text-xs font-medium text-ink-3">{t('timetable.source')}</p>
+                    </section>
 
-                        <div
-                            className="flex flex-col gap-6 transition-opacity duration-300"
-                            style={{ opacity: contentVisible ? 1 : 0 }}
+                    {activeLine && (
+                        <Link
+                            to={`/linije/${String(activeLine.number).toLowerCase()}?smer=${variantIndex}`}
+                            className="mt-5 flex h-11 items-center justify-center gap-1.5 rounded-[13px] bg-surface-2 text-sm font-bold text-ink! no-underline hover:bg-surface-3"
                         >
-                            {availableTabs && availableTabs.length > 1 && (
-                                <div className="flex gap-1">
-                                    {availableTabs.map((tab) => (
-                                        <button
-                                            key={tab}
-                                            onClick={() => setActiveTab(tab)}
-                                            className={retro
-                                                ? `win-btn ${activeTab === tab ? 'pressed' : ''}`
-                                                : `px-4 py-2 rounded-full text-xs font-medium transition-colors ${
-                                                    activeTab === tab
-                                                        ? 'dark:bg-white/15 bg-black/10 dark:text-white text-gray-900'
-                                                        : 'dark:text-white/40 text-gray-400 dark:hover:bg-white/5 hover:bg-black/5'
-                                                }`
-                                            }
-                                        >
-                                            {DAY_LABELS[script]?.[tab] ??
-                                                DAY_LABELS.latin[tab]}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
+                            {t('timetable.lineDetail', { n: activeLine.number })}
+                            <Icon name="chev" size={16} />
+                        </Link>
+                    )}
 
-                            {isLoading && (
-                                <p className={retro ? 'text-sm py-8 text-center' : 'text-sm dark:text-white/40 text-gray-400 py-8 text-center'}>
-                                    {isCyrillic ? 'Учитавање...' : 'Učitavanje...'}
-                                </p>
-                            )}
+                    <details className="mt-6 rounded-card bg-surface-2 px-4 py-3">
+                        <summary className="cursor-pointer text-sm font-extrabold text-ink">{t('timetable.allStops')}</summary>
+                        <ol className="m-0 mt-3 flex list-none flex-col gap-3 p-0">
+                            {stops.map((entry, idx) => {
+                                const times = timesForStop(departures, entry.id, activeTab);
+                                return (
+                                    <li key={entry.id}>
+                                        <p className="m-0 text-sm font-bold text-ink">
+                                            {idx + 1}. {name(entry.locations)}
+                                        </p>
+                                        <p className="m-0 mt-0.5 text-[13px] leading-[1.6] text-ink-2 tnum">
+                                            {times.length > 0 ? times.join(' · ') : '—'}
+                                        </p>
+                                    </li>
+                                );
+                            })}
+                        </ol>
+                    </details>
+                </>
+            )}
 
-                            {!isLoading && stops.length > 0 && (
-                                <div className="flex flex-col gap-1">
-                                    {stops.map((stop, idx) => {
-                                        const times = timesForStop(stop.id);
-                                        return (
-                                            <div
-                                                key={stop.id}
-                                                className={retro
-                                                    ? 'retro-card flex flex-col gap-1.5'
-                                                    : 'flex flex-col gap-1.5 px-4 py-3 rounded-xl dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 border'
-                                                }
-                                            >
-                                                <div className="flex items-baseline gap-2">
-                                                    <span className={retro ? 'text-xs shrink-0 w-5 text-right' : 'text-xs dark:text-white/30 text-gray-400 shrink-0 w-5 text-right'}>
-                                                        {idx + 1}.
-                                                    </span>
-                                                    <span className={retro ? 'text-sm font-medium' : 'text-sm font-medium dark:text-white text-gray-900'}>
-                                                        {stopName(stop.locations)}
-                                                    </span>
-                                                </div>
-                                                {times.length > 0 ? (
-                                                    <div className="flex flex-wrap gap-1 pl-7">
-                                                        {times.map((t, i) => (
-                                                            <span
-                                                                key={`${t}-${i}`}
-                                                                className={retro
-                                                                    ? 'win-btn text-xs font-mono'
-                                                                    : 'text-xs px-2 py-0.5 rounded-md dark:bg-white/8 bg-black/5 dark:border-white/10 border-black/10 border dark:text-white/70 text-gray-600 font-mono'
-                                                                }
-                                                            >
-                                                                {t}
-                                                            </span>
-                                                        ))}
-                                                    </div>
-                                                ) : (
-                                                    <p className={retro ? 'pl-7 text-xs' : 'pl-7 text-xs dark:text-white/25 text-gray-400'}>
-                                                        —
-                                                    </p>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            )}
+            {!isLoading && selectedLineId && stops.length === 0 && (
+                <p className="py-10 text-center text-sm text-ink-3">{t('timetable.noStops')}</p>
+            )}
 
-                            {!isLoading && selectedLineId && stops.length === 0 && (
-                                <p className={retro ? 'text-sm py-8 text-center' : 'text-sm dark:text-white/40 text-gray-400 py-8 text-center'}>
-                                    {isCyrillic
-                                        ? 'Нема података о станицама.'
-                                        : 'Nema podataka o stanicama.'}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </div>
+            {!selectedLineId && !isLoading && (
+                <p className="py-10 text-center text-sm text-ink-3">{t('timetable.empty')}</p>
+            )}
         </>
     );
 };

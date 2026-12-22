@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
+import '../../admin.css';
 
 import { API_URL, SURVEY_API, authFetch } from '../../utils/api';
 import { getDistance } from '../../utils/helpers';

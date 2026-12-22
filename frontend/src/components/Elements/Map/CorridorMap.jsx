@@ -5,11 +5,9 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import MapCameraControls from './MapCameraControls';
 import { getCorridorStyle, maplibregl, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED } from './mapStyles';
 import { useTheme } from '../../../context/ThemeContext.jsx';
-import { useRetro } from '../../../context/RetroContext.jsx';
 
 const CorridorMap = ({ lines, stopsByLine, activeLineId }) => {
     const { theme } = useTheme();
-    const { retro } = useRetro();
     const mapRef = useRef(null);
     const activeLine = lines.find((l) => l.id === activeLineId) ?? lines[0];
     const lineColor = activeLine?.hex_color ?? '#404040';
@@ -62,7 +60,7 @@ const CorridorMap = ({ lines, stopsByLine, activeLineId }) => {
                     ? { bounds, fitBoundsOptions: { padding: 40 } }
                     : { longitude: 20.39, latitude: 45.38, zoom: 9 }
             }
-            mapStyle={getCorridorStyle(theme, retro)}
+            mapStyle={getCorridorStyle(theme)}
             maxZoom={19}
             style={{ width: '100%', height: '100%' }}
             attributionControl={false}

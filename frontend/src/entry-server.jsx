@@ -2,7 +2,7 @@ import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router';
 import { HelmetProvider } from 'react-helmet-async';
 import { ThemeProvider } from './context/ThemeContext.jsx';
-import { ScriptProvider } from './context/ScriptContext.jsx';
+import LanguageProvider from './context/LanguageContext.jsx';
 import { SSGDataProvider } from './context/SSGDataContext.jsx';
 import App from './App.jsx';
 
@@ -14,9 +14,9 @@ export async function render(url, ssgData = null) {
             <SSGDataProvider data={ssgData}>
                 <StaticRouter location={pathname}>
                     <ThemeProvider>
-                        <ScriptProvider>
+                        <LanguageProvider>
                             <App />
-                        </ScriptProvider>
+                        </LanguageProvider>
                     </ThemeProvider>
                 </StaticRouter>
             </SSGDataProvider>
