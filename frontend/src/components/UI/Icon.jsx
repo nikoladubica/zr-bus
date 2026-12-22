@@ -12,6 +12,8 @@ const paths = {
     cube: <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></>,
     play: <><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></>,
     pause: <><path d="M8 5v14M16 5v14" strokeWidth="3.5"/></>,
+    eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></>,
+    eyeOff: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><path d="M4 20 20 4"/></>,
     plus: <><path d="M12 5v14M5 12h14"/></>,
     minus: <><path d="M5 12h14"/></>,
     fit: <><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></>,

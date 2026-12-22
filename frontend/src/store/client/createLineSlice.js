@@ -44,6 +44,8 @@ const createLineSlice = (set, get) => ({
     mapZoom: 13,
     mapIs3d: false,
     city3d: false,
+    linesMuted: false,
+    stopLabelsHidden: false,
     sheetSnap: 'peek',
     mapInsets: { top: 0, right: 0, bottom: 0, left: 0 },
     mapView: DEFAULT_MAP_VIEW,
@@ -123,6 +125,9 @@ const createLineSlice = (set, get) => ({
 
     // Switching the city on or off tilts or flattens the map; tilting the map never switches the city.
     setCity3d: (value) => set({ city3d: value, mapIs3d: value }),
+
+    toggleLinesMuted: () => set((state) => ({ linesMuted: !state.linesMuted })),
+    toggleStopLabels: () => set((state) => ({ stopLabelsHidden: !state.stopLabelsHidden })),
 
     setMapIs3d: (value) => {
         if (get().mapIs3d !== value) set({ mapIs3d: value });

@@ -83,6 +83,7 @@ const Map = ({ onStopClick, onLineClick }) => {
     const isDesktop = useMediaQuery('(min-width: 1024px)');
     const city3d = useStore((state) => state.city3d);
     const selectBus = useStore((state) => state.selectBus);
+    const stopLabelsHidden = useStore((state) => state.stopLabelsHidden);
     const { pathname } = useLocation();
     const showBuses = isDesktop && city3d && pathname !== '/kreni';
     const [hoverStopId, setHoverStopId] = useState(null);
@@ -217,7 +218,7 @@ const Map = ({ onStopClick, onLineClick }) => {
                 <MapNetworkLayers network={network} stopsOnLine={lineStops} />
                 <MapJourneyLayer />
                 {showBuses && <MapBusLayer />}
-                <MapLabels hubs={hubs} terminals={lineStops.terminals} />
+                {!stopLabelsHidden && <MapLabels hubs={hubs} terminals={lineStops.terminals} />}
                 <MapHoverTips
                     stop={stopsById.get(hoverStopId ?? storeHoverStop) ?? null}
                     line={hoverLine}

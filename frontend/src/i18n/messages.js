@@ -70,6 +70,11 @@ const messages = {
     'sim.nextStop': { lat: 'Sledeća stanica', en: 'Next stop' },
     'sim.lastStop': { lat: 'Poslednja stanica', en: 'Last stop' },
 
+    'legend.lines': { lat: 'Linije', en: 'Lines' },
+    'legend.linesTitle': { lat: 'Linije na mapi', en: 'Lines on the map' },
+    'legend.labels': { lat: 'Nazivi', en: 'Names' },
+    'legend.labelsTitle': { lat: 'Nazivi stanica na mapi', en: 'Names of stops on the map' },
+
     'hint.explore': { lat: 'Pređite mišem preko linije da je pratite', en: 'Hover a line to trace it' },
     'hint.planner': { lat: 'Izaberite polazište i odredište', en: 'Pick a start and a destination' },
     'hint.lines': { lat: 'Izaberite liniju da vidite trasu', en: 'Pick a line to see its route' },
