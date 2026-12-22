@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapGL, { AttributionControl, ScaleControl } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { useLocation } from 'react-router';
 
+import MapBusLayer, { BUS_HIT_LAYER_ID, BUS_LAYER_ID } from './MapBusLayer';
 import MapCameraControls from './MapCameraControls';
 import MapFit from './MapFit';
 import MapHoverTips from './MapHoverTips';
@@ -18,6 +20,9 @@ import useMediaQuery from '../../../hooks/useMediaQuery';
 import useStore from '../../../store/client/useStore';
 import useLanguage from '../../../hooks/useLanguage';
 import { useTheme } from '../../../context/ThemeContext.jsx';
+
+const INTERACTIVE_LAYERS = [BUS_LAYER_ID, BUS_HIT_LAYER_ID, STOPS_LAYER_ID, HIT_LAYER_ID];
+const BUS_LAYERS = [BUS_LAYER_ID, BUS_HIT_LAYER_ID];
 
 const Map = ({ onStopClick, onLineClick }) => {
     const { t } = useLanguage();
@@ -75,6 +80,10 @@ const Map = ({ onStopClick, onLineClick }) => {
     const selectedDirection = useStore((state) => state.mapView.selectedDirection);
     const setMapView = useStore((state) => state.setMapView);
     const isDesktop = useMediaQuery('(min-width: 1024px)');
+    const is3d = useStore((state) => state.mapIs3d);
+    const selectBus = useStore((state) => state.selectBus);
+    const { pathname } = useLocation();
+    const showBuses = isDesktop && is3d && pathname !== '/kreni';
     const [hoverStopId, setHoverStopId] = useState(null);
     const [hoverLine, setHoverLine] = useState(null);
 
@@ -101,6 +110,8 @@ const Map = ({ onStopClick, onLineClick }) => {
 
     const handleClick = useCallback((event) => {
         const feature = event.features?.[0];
+        selectBus(BUS_LAYERS.includes(feature?.layer?.id) ? feature.properties.tripId : null);
+        if (BUS_LAYERS.includes(feature?.layer?.id)) return;
         if (feature?.layer?.id === STOPS_LAYER_ID) {
             const locationId = feature.properties.locationId;
             if (isDesktop && !onStopClick) openStopPopup(locationId);
@@ -110,7 +121,7 @@ const Map = ({ onStopClick, onLineClick }) => {
         } else if (isDesktop) {
             closeStopPopup();
         }
-    }, [isDesktop, onStopClick, onLineClick, fetchStopDepartures, openStopPopup, closeStopPopup]);
+    }, [isDesktop, onStopClick, onLineClick, fetchStopDepartures, openStopPopup, closeStopPopup, selectBus]);
 
     const handleMouseMove = useCallback((event) => {
         const feature = event.features?.[0];
@@ -186,7 +197,7 @@ const Map = ({ onStopClick, onLineClick }) => {
                 maxPitch={70}
                 style={{ width: '100%', height: '100%' }}
                 attributionControl={false}
-                interactiveLayerIds={[STOPS_LAYER_ID, HIT_LAYER_ID]}
+                interactiveLayerIds={INTERACTIVE_LAYERS}
                 cursor={cursor}
                 onMouseMove={handleMouseMove}
                 onMouseLeave={handleMouseLeave}
@@ -200,6 +211,7 @@ const Map = ({ onStopClick, onLineClick }) => {
 
                 <MapNetworkLayers network={network} stopsOnLine={lineStops} />
                 <MapJourneyLayer />
+                {showBuses && <MapBusLayer />}
                 <MapLabels hubs={hubs} terminals={lineStops.terminals} />
                 <MapHoverTips
                     stop={stopsById.get(hoverStopId ?? storeHoverStop) ?? null}
