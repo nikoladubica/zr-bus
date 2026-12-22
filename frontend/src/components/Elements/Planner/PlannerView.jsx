@@ -256,6 +256,7 @@ const PlannerView = () => {
                     nowMin={nowMin}
                     isDesktop={false}
                     timetable={timetable}
+                    stopsById={stopsById}
                     nameOf={nameOf}
                     onBack={() => setSelection({ ...current, open: false })}
                     onNotice={setNotice}
@@ -291,6 +292,7 @@ const PlannerView = () => {
                                 nowMin={nowMin}
                                 isDesktop
                                 timetable={timetable}
+                                stopsById={stopsById}
                                 nameOf={nameOf}
                                 onNotice={setNotice}
                             />

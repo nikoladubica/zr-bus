@@ -15,6 +15,7 @@
     --accent-soft: #eaf0ff;
     --soon: #e8590c;
     --ok: #12a150;
+    --bad: #d92d20;
     --hero: #0e1726;
     --hero-ink: #ffffff;
     --pop-sm: 0 1px 2px rgba(14, 23, 38, 0.06), 0 2px 8px rgba(14, 23, 38, 0.06);
@@ -35,6 +36,7 @@
     --accent-soft: #1c2648;
     --soon: #ff8a4c;
     --ok: #3dd68c;
+    --bad: #ff6b6b;
     --hero: #2a3bff;
     --pop-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 30px rgba(0, 0, 0, 0.45);
@@ -54,6 +56,7 @@
     --color-accent-soft: var(--accent-soft);
     --color-soon: var(--soon);
     --color-ok: var(--ok);
+    --color-bad: var(--bad);
     --color-hero: var(--hero);
     --color-hero-ink: var(--hero-ink);
     --shadow-pop-sm: var(--pop-sm);

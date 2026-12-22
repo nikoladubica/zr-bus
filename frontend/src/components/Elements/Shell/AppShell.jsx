@@ -40,7 +40,9 @@ const AppShell = () => {
                     </ClientOnly>
                 </div>
 
-                {isDesktop ? (
+                {pathname === '/kreni' ? (
+                    <Outlet />
+                ) : isDesktop ? (
                     <DesktopChrome route={route}>
                         <Outlet />
                     </DesktopChrome>

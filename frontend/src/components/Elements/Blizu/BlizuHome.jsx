@@ -25,6 +25,7 @@ import {
     minuteOfDay,
     nextDayTypeOf,
 } from '../../../utils/departures';
+import { kreniFromDeparture } from '../../../utils/kreni';
 import { bboxOf } from '../../../utils/mapGeometry';
 import { placeTargetParam } from '../../../utils/places';
 import mapView from '../../../utils/mapView';
@@ -57,6 +58,7 @@ const BlizuHome = () => {
     const favourites = useStore((state) => state.favourites);
     const toggleFavourite = useStore((state) => state.toggleFavourite);
     const places = useStore((state) => state.places);
+    const setKreni = useStore((state) => state.setKreni);
 
     const [focusedId, setFocusedId] = useState(null);
     const topRef = useRef(null);
@@ -193,9 +195,12 @@ const BlizuHome = () => {
 
     const startGo = useCallback(
         (departure) => {
-            navigate('/planer', { state: { kreni: { locationId: departure.locationId, lineId: departure.lineId, mins: departure.mins } } });
+            const kreni = kreniFromDeparture(departure, stopsById);
+            if (!kreni) return;
+            setKreni(kreni);
+            navigate('/kreni');
         },
-        [navigate],
+        [navigate, setKreni, stopsById],
     );
 
     if (selectedStopId != null) return <StopDetailView />;

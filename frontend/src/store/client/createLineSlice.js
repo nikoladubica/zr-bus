@@ -55,6 +55,7 @@ const createLineSlice = (set, get) => ({
     mapInsets: { top: 0, right: 0, bottom: 0, left: 0 },
     mapView: DEFAULT_MAP_VIEW,
     mapFit: null,
+    kreni: null,
     timetables: {},
     timetableStatus: {},
     allLinesLocations: [],
@@ -65,6 +66,10 @@ const createLineSlice = (set, get) => ({
     isSearchOpen: false,
     searchQuery: '',
     recentSearches: loadRecentSearches(),
+
+    setCurrentLocation: (lat, lng) => set({ currentLocation: { lat, lng }, geoError: null }),
+
+    setKreni: (kreni) => set({ kreni }),
 
     setMapInsets: (insets) => {
         const current = get().mapInsets;

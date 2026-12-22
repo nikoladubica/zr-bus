@@ -8,14 +8,17 @@ import { Icon } from '../../UI';
 import useLanguage from '../../../hooks/useLanguage';
 import { useReminders } from '../../../hooks/useReminders';
 import { clockLabel } from '../../../utils/departures';
+import { kreniFromOption } from '../../../utils/kreni';
 import { leaveInfo } from '../../../utils/tripJourney';
+import useStore from '../../../store/client/useStore';
 
 const REMINDER_LEAD_MIN = 2;
 
-const TripDetail = ({ option, from, to, nowMin, isDesktop, timetable, nameOf, onBack, onNotice }) => {
+const TripDetail = ({ option, from, to, nowMin, isDesktop, timetable, stopsById, nameOf, onBack, onNotice }) => {
     const { t } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
+    const setKreni = useStore((state) => state.setKreni);
     const { schedule, cancel, isScheduled, permDenied } = useReminders();
 
     const firstLeg = option.legs[0];
@@ -70,11 +73,13 @@ const TripDetail = ({ option, from, to, nowMin, isDesktop, timetable, nameOf, on
             share();
             return;
         }
-        navigate(`${location.pathname}${location.search}`, {
-            replace: true,
-            state: { kreni: { leave: option.leave, arr: option.arr, key: option.key } },
-        });
-        onNotice(t('planner.goSoon'));
+        const kreni = kreniFromOption(option, stopsById, `${location.pathname}${location.search}`);
+        if (!kreni) {
+            onNotice(t('planner.goWalkOnly'));
+            return;
+        }
+        setKreni(kreni);
+        navigate('/kreni');
     };
 
     return (

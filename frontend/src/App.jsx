@@ -4,6 +4,7 @@ import AppShell from './components/Elements/Shell/AppShell';
 import Home from './components/Pages/Home';
 import Planner from './components/Pages/Planner';
 import Lines from './components/Pages/Lines';
+import Kreni from './components/Pages/Kreni';
 import Saved from './components/Pages/Saved';
 import Guide from './components/Pages/Guide';
 import About from './components/Pages/About';
@@ -31,6 +32,7 @@ const App = () => {
                 <Route path="linije/:broj" element={<Lines />} />
                 <Route path="sacuvano" element={<Saved />} />
                 <Route path="vodic" element={<Guide />} />
+                <Route path="kreni" element={<Kreni />} />
             </Route>
             <Route path="o-nama" element={<PublicShell><About /></PublicShell>} />
             <Route path="red-voznje/:lineId?" element={<PublicShell><Timetable /></PublicShell>} />
