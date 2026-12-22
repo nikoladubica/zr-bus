@@ -26,6 +26,7 @@ import {
     nextDayTypeOf,
 } from '../../../utils/departures';
 import { bboxOf } from '../../../utils/mapGeometry';
+import { placeTargetParam } from '../../../utils/places';
 import mapView from '../../../utils/mapView';
 import { ACCESS_RADIUS_M, walkMeters, walkMinutes } from '../../../utils/walking';
 import useStore from '../../../store/client/useStore';
@@ -55,6 +56,7 @@ const BlizuHome = () => {
     const closeStop = useStore((state) => state.clearSelectedStop);
     const favourites = useStore((state) => state.favourites);
     const toggleFavourite = useStore((state) => state.toggleFavourite);
+    const places = useStore((state) => state.places);
 
     const [focusedId, setFocusedId] = useState(null);
     const topRef = useRef(null);
@@ -179,6 +181,16 @@ const BlizuHome = () => {
         topRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }, []);
 
+    const openPlace = useCallback(
+        (place) => {
+            const param = placeTargetParam(place);
+            if (param) navigate(`/planer?to=${param}`);
+        },
+        [navigate],
+    );
+
+    const setPlace = useCallback(() => navigate('/sacuvano'), [navigate]);
+
     const startGo = useCallback(
         (departure) => {
             navigate('/planer', { state: { kreni: { locationId: departure.locationId, lineId: departure.lineId, mins: departure.mins } } });
@@ -279,7 +291,13 @@ const BlizuHome = () => {
                 </>
             )}
 
-            <SavedStrip stops={favouriteStops} onPick={pickStop} />
+            <SavedStrip
+                places={places}
+                stops={favouriteStops}
+                onPickStop={pickStop}
+                onOpenPlace={openPlace}
+                onSetPlace={setPlace}
+            />
             <GuideCard />
         </div>
     );
