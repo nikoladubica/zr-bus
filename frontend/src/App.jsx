@@ -11,16 +11,13 @@ import About from './components/Pages/About';
 import Timetable from './components/Pages/Timetable';
 import InterCityRoute from './components/Pages/InterCityRoute';
 import Login from './components/Pages/Login';
+import PageFrame from './components/Elements/Page/PageFrame';
 import AdminRoute from './components/Elements/AdminRoute';
 import './App.css';
 
 const Admin = lazy(() => import('./components/Pages/Admin'));
 const SurveyCapture = lazy(() => import('./components/Pages/SurveyCapture'));
 const SurveyReview = lazy(() => import('./components/Pages/SurveyReview'));
-
-const PublicShell = ({ children }) => (
-    <div className="h-screen w-screen overflow-hidden">{children}</div>
-);
 
 const App = () => {
     return (
@@ -34,12 +31,14 @@ const App = () => {
                 <Route path="vodic" element={<Guide />} />
                 <Route path="kreni" element={<Kreni />} />
             </Route>
-            <Route path="o-nama" element={<PublicShell><About /></PublicShell>} />
-            <Route path="red-voznje/:lineId?" element={<PublicShell><Timetable /></PublicShell>} />
-            <Route path="autobus/novi-sad-zrenjanin" element={<PublicShell><InterCityRoute corridor="novi-sad-zrenjanin" /></PublicShell>} />
-            <Route path="autobus/zrenjanin-novi-sad" element={<PublicShell><InterCityRoute corridor="zrenjanin-novi-sad" /></PublicShell>} />
-            <Route path="autobus/beograd-zrenjanin" element={<PublicShell><InterCityRoute corridor="beograd-zrenjanin" /></PublicShell>} />
-            <Route path="autobus/kikinda-zrenjanin" element={<PublicShell><InterCityRoute corridor="kikinda-zrenjanin" /></PublicShell>} />
+            <Route element={<PageFrame />}>
+                <Route path="o-nama" element={<About />} />
+                <Route path="red-voznje/:lineId?" element={<Timetable />} />
+                <Route path="autobus/novi-sad-zrenjanin" element={<InterCityRoute corridor="novi-sad-zrenjanin" />} />
+                <Route path="autobus/zrenjanin-novi-sad" element={<InterCityRoute corridor="zrenjanin-novi-sad" />} />
+                <Route path="autobus/beograd-zrenjanin" element={<InterCityRoute corridor="beograd-zrenjanin" />} />
+                <Route path="autobus/kikinda-zrenjanin" element={<InterCityRoute corridor="kikinda-zrenjanin" />} />
+            </Route>
             <Route path="prijava" element={<Login />} />
             <Route
                 path="admin"

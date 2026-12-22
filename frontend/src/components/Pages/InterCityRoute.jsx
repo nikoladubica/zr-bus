@@ -1,14 +1,14 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
-import { useTheme } from '../../context/ThemeContext.jsx';
+import ClientOnly from '../Elements/Map/ClientOnly';
+import PageHead from '../Elements/PageHead';
+import { Eyebrow, Icon, LineBadge, SegmentedControl } from '../UI';
+import useHydrated from '../../hooks/useHydrated';
 import useLanguage from '../../hooks/useLanguage';
 import { useSSGData } from '../../context/SSGDataContext.jsx';
-import Header from '../Elements/Header/Header';
-import PageHead from '../Elements/PageHead';
-import BottomSheet from '../UI/BottomSheet';
-import ClientOnly from '../Elements/Map/ClientOnly';
 import { API_URL } from '../../utils/api';
+import { belgradeDayType } from '../../utils/planner';
 
 const CorridorMap = lazy(() => import('../Elements/Map/CorridorMap'));
 
@@ -46,13 +46,6 @@ const CORRIDORS = {
     },
 };
 
-const todayDayType = () => {
-    const d = new Date().getDay();
-    if (d === 0) return 'sunday';
-    if (d === 6) return 'saturday';
-    return 'workday';
-};
-
 const destLabel = (name, direction) => {
     if (!name) return '';
     const parts = name.split(/\s*[–—-]\s*/);
@@ -86,145 +79,18 @@ async function fetchCorridorData(apiUrl, from, to) {
     return { lines, stopsByLine, departuresByEntry };
 }
 
-const InterCitySheetContent = ({ config, lines, stopsByLine, departuresByEntry, activeLineId, setActiveLineId }) => {
-    const { t, name, local } = useLanguage();
-    const activeLine = lines.find((l) => l.id === activeLineId) ?? lines[0];
-    const stops = activeLine ? (stopsByLine[activeLine.id] ?? []) : [];
-    const [activeTab, setActiveTab] = useState(todayDayType);
-
-    const availableTabs = useMemo(() => {
-        const all = Object.values(departuresByEntry).flat();
-        const types = new Set(all.map((d) => d?.day_type).filter(Boolean));
-        return ['workday', 'saturday', 'sunday', 'everyday'].filter((type) => types.has(type));
-    }, [departuresByEntry]);
-
-    return (
-        <div className="flex flex-col h-full">
-            <div className="flex items-center gap-2 p-2 px-4 shrink-0 border-b dark:border-white/10 border-black/10">
-                <Link
-                    to="/"
-                    className="button-look w-8 h-8 flex items-center justify-center rounded-xl dark:hover:bg-white/10 hover:bg-black/5 transition-colors dark:text-white/60! text-gray-500! shrink-0"
-                    aria-label={t('common.home')}
-                >
-                    ←
-                </Link>
-                <div className="flex flex-col flex-1 min-w-0">
-                    <p className="font-semibold text-sm dark:text-white text-gray-900 truncate">
-                        {activeLine ? name(activeLine) : local(`${config.fromLabel} – ${config.toLabel}`)}
-                    </p>
-                    {activeLine?.operator && (
-                        <p className="text-xs dark:text-white/40 text-gray-500">{activeLine.operator}</p>
-                    )}
-                </div>
-            </div>
-
-            <div className="flex flex-col gap-4 p-4 pb-8 overflow-y-auto flex-1">
-                {lines.length >= 2 && (
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                        {lines.map((dir) => {
-                            const isDirActive = dir.id === activeLineId;
-                            const label = name(dir);
-                            return (
-                                <button
-                                    key={dir.id}
-                                    onClick={() => setActiveLineId(dir.id)}
-                                    className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium shrink-0 transition-colors border select-none ${
-                                            isDirActive
-                                                ? 'text-white border-transparent'
-                                                : 'dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 dark:text-white/60 text-gray-500 dark:hover:bg-white/10 hover:bg-black/10'
-                                        }`}
-                                    style={isDirActive ? { backgroundColor: lines[0].hex_color } : {}}
-                                >
-                                    <span className="opacity-60">→</span>
-                                    {destLabel(label, dir.direction)}
-                                </button>
-                            );
-                        })}
-                    </div>
-                )}
-
-            {availableTabs.length > 1 && (
-                <div className="flex gap-1">
-                    {availableTabs.map((tab) => (
-                        <button
-                            key={tab}
-                            onClick={() => setActiveTab(tab)}
-                            className={`px-4 py-2 rounded-full text-xs font-medium transition-colors ${
-                                    activeTab === tab
-                                        ? 'dark:bg-white/15 bg-black/10 dark:text-white text-gray-900'
-                                        : 'dark:text-white/40 text-gray-400 dark:hover:bg-white/5 hover:bg-black/5'
-                                }`}
-                        >
-                            {t(`day.${tab}`)}
-                        </button>
-                    ))}
-                </div>
-            )}
-
-            {lines.length === 0 ? (
-                <p className="text-sm dark:text-white/40 text-gray-400 py-8 text-center">
-                    {t('common.soon')}
-                </p>
-            ) : (
-                <div className="flex flex-col gap-1">
-                    {stops.map((entry, idx) => {
-                        const deps = (departuresByEntry[entry.id] ?? [])
-                            .filter((d) => d.day_type === activeTab || d.day_type === 'everyday')
-                            .map((d) => d.departure?.slice(0, 5))
-                            .sort();
-                        return (
-                            <div
-                                key={entry.id}
-                                className="flex flex-col gap-1.5 px-4 py-3 rounded-xl dark:bg-white/5 bg-black/5 dark:border-white/10 border-black/10 border"
-                            >
-                                <div className="flex items-baseline gap-2">
-                                    <span className="text-xs dark:text-white/30 text-gray-400 shrink-0 w-5 text-right">
-                                        {idx + 1}.
-                                    </span>
-                                    <span className="text-sm font-medium dark:text-white text-gray-900">
-                                        {name(entry.locations)}
-                                    </span>
-                                </div>
-                                {deps.length > 0 ? (
-                                    <div className="flex flex-wrap gap-1 pl-7">
-                                        {deps.map((t, i) => (
-                                            <span
-                                                key={`${t}-${i}`}
-                                                className="text-xs px-2 py-0.5 rounded-md dark:bg-white/8 bg-black/5 dark:border-white/10 border-black/10 border dark:text-white/70 text-gray-600 font-mono"
-                                            >
-                                                {t}
-                                            </span>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <p className="pl-7 text-xs dark:text-white/25 text-gray-400">—</p>
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
-            </div>
-        </div>
-    );
-};
-
 const InterCityRoute = ({ corridor }) => {
     const config = CORRIDORS[corridor];
-    const { theme } = useTheme();
+    const { t, name, local } = useLanguage();
     const ssgData = useSSGData();
 
     const [lines, setLines] = useState(() => ssgData?.lines ?? []);
     const [stopsByLine, setStopsByLine] = useState(() => ssgData?.stopsByLine ?? {});
     const [departuresByEntry, setDeparturesByEntry] = useState(() => ssgData?.departuresByEntry ?? {});
     const [activeLineId, setActiveLineId] = useState(null);
-    const [sheetSnap, setSheetSnap] = useState('half');
-
-    const headerRef = useRef(null);
-    const [headerHeight, setHeaderHeight] = useState(0);
-    useEffect(() => {
-        if (headerRef.current) setHeaderHeight(headerRef.current.offsetHeight);
-    }, []);
+    const [tabChoice, setActiveTab] = useState(null);
+    const hydrated = useHydrated();
+    const activeTab = tabChoice ?? (hydrated ? belgradeDayType() : 'workday');
 
     useEffect(() => {
         if (ssgData?.lines) return;
@@ -274,6 +140,19 @@ const InterCityRoute = ({ corridor }) => {
         },
     ] : null, [lines, config]);
 
+    const activeLine = lines.find((l) => l.id === activeLineId) ?? lines[0];
+    const stops = activeLine ? (stopsByLine[activeLine.id] ?? []) : [];
+
+    const availableTabs = useMemo(() => {
+        const all = Object.values(departuresByEntry).flat();
+        const types = new Set(all.map((d) => d?.day_type).filter(Boolean));
+        return ['workday', 'saturday', 'sunday', 'everyday'].filter((type) => types.has(type));
+    }, [departuresByEntry]);
+
+    const tab = availableTabs.includes(activeTab) || availableTabs.length === 0 ? activeTab : availableTabs[0];
+
+    const otherRoutes = Object.entries(CORRIDORS).filter(([key]) => key !== corridor);
+
     return (
         <>
             <PageHead
@@ -282,60 +161,126 @@ const InterCityRoute = ({ corridor }) => {
                 canonical={config.canonical}
                 jsonLd={jsonLd}
             />
+
+            <Eyebrow>{t('intercity.eyebrow')}</Eyebrow>
+            <h1 className="m-0 mt-1 text-[26px]! leading-[1.1] font-extrabold tracking-[-0.03em] text-ink">
+                {local(config.fromLabel)} – {local(config.toLabel)}
+            </h1>
+            {activeLine && (
+                <div className="mt-3 flex items-center gap-2.5 text-sm font-bold text-ink-2">
+                    {activeLine.number != null && (
+                        <LineBadge number={activeLine.number} color={activeLine.hex_color ?? undefined} />
+                    )}
+                    {activeLine.operator && (
+                        <span>
+                            <span className="text-ink-3">{t('intercity.operator')}: </span>
+                            {activeLine.operator}
+                        </span>
+                    )}
+                </div>
+            )}
+
             <div
-                className={`flex h-screen w-screen overflow-hidden relative ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}
-                style={{
-                    background: theme === 'dark'
-                        ? 'linear-gradient(135deg, oklch(27.8% 0.033 256.848) 0%, oklch(22% 0.04 260) 50%, oklch(18% 0.05 270) 100%)'
-                        : 'linear-gradient(135deg, oklch(96% 0.01 256) 0%, oklch(93% 0.015 260) 50%, oklch(90% 0.02 270) 100%)',
-                }}
+                role="region"
+                aria-label={t('intercity.mapTitle')}
+                className="relative mt-5 h-60 overflow-hidden rounded-card bg-surface-2 lg:h-80"
             >
-                <BottomSheet
-                    header={<Header />}
-                    snapTo={sheetSnap}
-                    onSnapChange={setSheetSnap}
-                    topOffset={headerHeight}
-                    aside
-                    className="md:hidden"
-                >
-                    <InterCitySheetContent
-                        config={config}
-                        lines={lines}
-                        stopsByLine={stopsByLine}
-                        departuresByEntry={departuresByEntry}
-                        activeLineId={activeLineId}
-                        setActiveLineId={setActiveLineId}
-                    />
-                </BottomSheet>
-
-                <div className="flex-1 relative h-full">
-                    <h1 className="sr-only">{config.title}</h1>
-                    <ClientOnly>
-                        {() => (
-                            <Suspense fallback={null}>
-                                <CorridorMap
-                                    lines={lines}
-                                    stopsByLine={stopsByLine}
-                                    activeLineId={activeLineId}
-                                />
-                            </Suspense>
-                        )}
-                    </ClientOnly>
-                </div>
-
-                {sheetSnap !== 'peek' && (
-                    <div
-                        className="md:hidden fixed inset-0 z-[599]"
-                        onClick={() => setSheetSnap('peek')}
-                    />
-                )}
-
-                <div ref={headerRef} className="md:hidden absolute z-[1000] top-0 left-0 right-0">
-                    <div className="m-1 backdrop-blur-xl dark:bg-white/10 bg-black/5 rounded-3xl dark:border-white/20 border-black/10 border shadow-2xl">
-                        <Header />
-                    </div>
-                </div>
+                <ClientOnly>
+                    {() => (
+                        <Suspense fallback={null}>
+                            <CorridorMap lines={lines} stopsByLine={stopsByLine} activeLineId={activeLineId} />
+                        </Suspense>
+                    )}
+                </ClientOnly>
             </div>
+
+            {lines.length >= 2 && (
+                <SegmentedControl
+                    className="mt-4"
+                    value={activeLine?.id}
+                    onChange={setActiveLineId}
+                    options={lines.map((dir) => ({
+                        value: dir.id,
+                        label: `→ ${destLabel(name(dir), dir.direction)}`,
+                    }))}
+                />
+            )}
+
+            {availableTabs.length > 1 && (
+                <SegmentedControl
+                    className="mt-3"
+                    value={tab}
+                    onChange={setActiveTab}
+                    options={availableTabs.map((type) => ({ value: type, label: t(`day.${type}`) }))}
+                />
+            )}
+
+            <section className="mt-6">
+                <h2 className="m-0 mb-2.5 text-base font-extrabold tracking-[-0.01em] text-ink">{t('intercity.stops')}</h2>
+                {lines.length === 0 ? (
+                    <p className="rounded-card bg-surface-2 px-4 py-6 text-center text-sm font-bold text-ink-2">
+                        {t('intercity.noData')}
+                    </p>
+                ) : (
+                    <ol className="m-0 flex list-none flex-col gap-2 p-0">
+                        {stops.map((entry, idx) => {
+                            const deps = (departuresByEntry[entry.id] ?? [])
+                                .filter((d) => d.day_type === tab || d.day_type === 'everyday')
+                                .map((d) => d.departure?.slice(0, 5))
+                                .filter(Boolean)
+                                .sort();
+                            return (
+                                <li key={entry.id} className="rounded-card bg-surface-2 px-3.5 py-3">
+                                    <p className="m-0 flex items-baseline gap-2 text-[15px] font-bold text-ink">
+                                        <span className="w-5 flex-none text-right text-xs font-bold text-ink-3 tnum">{idx + 1}</span>
+                                        {name(entry.locations)}
+                                    </p>
+                                    {deps.length > 0 ? (
+                                        <div className="mt-2 flex flex-wrap gap-1.5 pl-7">
+                                            {deps.map((time, i) => (
+                                                <span
+                                                    key={`${time}-${i}`}
+                                                    className="rounded-lg bg-surface px-2 py-0.5 text-[13.5px] font-bold text-ink-2 tnum"
+                                                >
+                                                    {time}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <p className="m-0 mt-1 pl-7 text-[13px] text-ink-3">—</p>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ol>
+                )}
+                <p className="m-0 mt-2 text-xs font-medium text-ink-3">{t('timetable.source')}</p>
+            </section>
+
+            <Link
+                to="/planer"
+                className="mt-6 flex h-[50px] items-center justify-center gap-2 rounded-[15px] bg-accent text-[15px] font-extrabold text-accent-ink! no-underline"
+            >
+                <Icon name="route" size={19} />
+                {t('intercity.cta')}
+            </Link>
+
+            <section className="mt-8">
+                <h2 className="m-0 mb-1 text-base font-extrabold tracking-[-0.01em] text-ink">{t('intercity.otherRoutes')}</h2>
+                <ul className="m-0 list-none p-0">
+                    {otherRoutes.map(([key, other]) => (
+                        <li key={key}>
+                            <Link
+                                to={other.canonical}
+                                className="-mx-2.5 flex items-center justify-between rounded-xl px-2.5 py-[9px] text-sm font-bold text-ink! no-underline hover:bg-surface-2"
+                            >
+                                {local(other.fromLabel)} → {local(other.toLabel)}
+                                <Icon name="chev" size={18} className="text-ink-3" />
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            </section>
         </>
     );
 };

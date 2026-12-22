@@ -108,12 +108,20 @@ const vectorStyle = (theme) => {
     };
 };
 
-const rasterStyle = (tiles, attribution = OSM_ATTRIBUTION) => ({
+const OSM_TILES = ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'];
+
+const DARK_RASTER_PAINT = {
+    'raster-brightness-max': 0.45,
+    'raster-saturation': -0.6,
+    'raster-contrast': 0.2,
+};
+
+const rasterStyle = (paint = {}) => ({
     version: 8,
     sources: {
-        basemap: { type: 'raster', tiles, tileSize: 256, maxzoom: 19, attribution },
+        basemap: { type: 'raster', tiles: OSM_TILES, tileSize: 256, maxzoom: 19, attribution: OSM_ATTRIBUTION },
     },
-    layers: [{ id: 'basemap', type: 'raster', source: 'basemap' }],
+    layers: [{ id: 'basemap', type: 'raster', source: 'basemap', paint }],
 });
 
 const cache = {};
@@ -124,16 +132,8 @@ export const getHomeStyle = (theme) => {
     return memo(`home-${flavor}`, () => vectorStyle(flavor));
 };
 
-// Intercity corridors leave the PMTiles extract, so they need a world-wide raster basemap.
+// Corridors leave the PMTiles extract; keyless OSM raster tiles (dimmed in dark mode) cover them.
 export const getCorridorStyle = (theme) => {
-    if (theme === 'dark') {
-        return memo('corridor-dark', () => rasterStyle(
-            ['https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}.png'],
-            `© <a href="https://stadiamaps.com" target="_blank" rel="noopener">Stadia Maps</a> ${OSM_ATTRIBUTION}`,
-        ));
-    }
-    return memo('corridor-light', () => rasterStyle(
-        ['a', 'b', 'c'].map((s) => `https://cartodb-basemaps-${s}.global.ssl.fastly.net/light_all/{z}/{x}/{y}.png`),
-        `© <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a> ${OSM_ATTRIBUTION}`,
-    ));
+    if (theme === 'dark') return memo('corridor-dark', () => rasterStyle(DARK_RASTER_PAINT));
+    return memo('corridor-light', () => rasterStyle());
 };

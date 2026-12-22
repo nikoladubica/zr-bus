@@ -8,13 +8,11 @@ const TAP_SLOP = 6;
 
 const BottomSheet = ({
     children,
-    header,
     snapTo = 'peek',
     onSnapChange,
     onHeightChange,
     topOffset = 118,
     bottomInset = 0,
-    aside = false,
     className = '',
 }) => {
     const { t } = useLanguage();
@@ -85,13 +83,6 @@ const BottomSheet = ({
 
     return (
         <>
-            {aside && (
-                <aside className="hidden md:flex flex-col w-[380px] shrink-0 h-full z-[500] relative bg-surface border-r border-hair">
-                    {header && <div className="shrink-0 border-b border-hair">{header}</div>}
-                    <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
-                </aside>
-            )}
-
             <div
                 className={`fixed left-0 right-0 bottom-0 z-[600] flex flex-col bg-surface rounded-t-sheet shadow-[0_-6px_28px_rgba(14,23,38,0.14)] ${className}`}
                 style={{
