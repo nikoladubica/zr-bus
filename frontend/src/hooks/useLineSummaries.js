@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import useStore from '../store/client/useStore';
 import useTransit from './useTransit';
+import { isLoopRoute } from '../utils/lineDirections';
 
 const byNumber = (a, b) => parseInt(a.number, 10) - parseInt(b.number, 10) || a.number.localeCompare(b.number);
 
@@ -49,6 +50,7 @@ const useLineSummaries = () => {
                     to: stopsById.get(toId)?.location ?? null,
                     stopCount: stopIds.size,
                     twoWay: variants.length > 1,
+                    loop: variants.length === 1 && isLoopRoute(ordered.map((entry) => entry?.locations?.id), stopsById),
                     headway: timetableEntries ? headwayOf(timetableEntries) : null,
                 };
             })

@@ -239,6 +239,14 @@ const createLineSlice = (set, get) => ({
             mapZoom: Math.max(get().mapZoom, 16),
         });
     },
+    flyToStop: (locationId) => {
+        const location = get().allLinesLocations.find((entry) => entry?.locations?.id === locationId)?.locations;
+        if (!location) return;
+        set({
+            mapCenter: { lat: Number(location.lat), lng: Number(location.lng) },
+            mapZoom: Math.max(get().mapZoom, 16),
+        });
+    },
     closeStopPopup: () => {
         if (get().stopPopup == null) return;
         get().setMapView({ selectedStop: null });

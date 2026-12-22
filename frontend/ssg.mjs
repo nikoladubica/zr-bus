@@ -17,6 +17,7 @@ const noindexRoutes = ['/prijava'];
 
 let allLines = [];
 let lineRoutes = [];
+let lineNumberRoutes = [];
 try {
     const res = await fetch(`${apiUrl}/lines`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -24,6 +25,13 @@ try {
     lineRoutes = allLines
         .filter((l) => (l.category ?? 'city') === 'city')
         .map((l) => `/red-voznje/${l.id}`);
+    lineNumberRoutes = [
+        ...new Set(
+            allLines
+                .filter((l) => (l.category ?? 'city') === 'city' && l.number != null)
+                .map((l) => String(l.number).toLowerCase()),
+        ),
+    ].map((number) => `/linije/${number}`);
 } catch (err) {
     console.warn('[SSG] Could not fetch /lines — building with static routes only:', err.message);
 }
@@ -34,7 +42,7 @@ const corridorRoutes = [
     '/autobus/beograd-zrenjanin',
     '/autobus/kikinda-zrenjanin',
 ];
-const allRoutes = [...staticRoutes, ...lineRoutes, ...corridorRoutes];
+const allRoutes = [...staticRoutes, ...lineNumberRoutes, ...lineRoutes, ...corridorRoutes];
 
 for (const routePath of noindexRoutes) {
     try {

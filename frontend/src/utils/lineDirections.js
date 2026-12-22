@@ -8,6 +8,13 @@ const coordsOf = (stop) =>
         ? [Number(stop.location.lat), Number(stop.location.lng)]
         : null;
 
+export const isLoopRoute = (ordered, stopsById) => {
+    if (ordered.length < 2) return false;
+    const firstPos = coordsOf(stopsById.get(ordered[0]));
+    const lastPos = coordsOf(stopsById.get(ordered[ordered.length - 1]));
+    return ordered[0] === ordered[ordered.length - 1] || Boolean(firstPos && lastPos && getDistance(firstPos, lastPos) <= LOOP_CLOSE_M);
+};
+
 export const createLineDirections = ({ lines, stopsById, hubIds }) => {
     const cache = new Map();
 
@@ -20,10 +27,7 @@ export const createLineDirections = ({ lines, stopsById, hubIds }) => {
         let result = { destination: null, via: null };
         if (ordered.length && start >= 0) {
             const firstPos = coordsOf(stopsById.get(ordered[0]));
-            const lastPos = coordsOf(stopsById.get(ordered[ordered.length - 1]));
-            const isLoop =
-                ordered[0] === ordered[ordered.length - 1] ||
-                (firstPos && lastPos && getDistance(firstPos, lastPos) <= LOOP_CLOSE_M);
+            const isLoop = isLoopRoute(ordered, stopsById);
 
             let destIndex = ordered.length - 1;
             if (isLoop && firstPos) {
