@@ -1,4 +1,4 @@
-import { walkMeters, walkMinutes } from '../walking';
+import { WALK_M_PER_MIN, straightMeters, walkMeters, walkMinutes } from '../walking';
 import { placePoint } from './access';
 
 export const WALK_ONLY_MAX_MIN = 35;
@@ -8,7 +8,7 @@ const isBetter = (a, b) =>
     a.arr < b.arr ||
     (a.arr === b.arr && (a.walk < b.walk || (a.walk === b.walk && a.leave > b.leave)));
 
-export const createSearch = ({ rows, numbers, colors, stopPos, transfers, ride, stopsById }) => {
+export const createSearch = ({ rows, numbers, colors, stopPos, transfers, ride, stopsById, walker }) => {
     const evaluate = (pattern, t0) => {
         let t = t0 + pattern.from.min;
         let first = null;
@@ -105,9 +105,11 @@ export const createSearch = ({ rows, numbers, colors, stopPos, transfers, ride, 
         const a = placePoint(from, stopsById);
         const b = placePoint(to, stopsById);
         if (!a || !b) return null;
-        const m = walkMeters(a, b);
+        const limit = WALK_ONLY_MAX_MIN * WALK_M_PER_MIN;
+        if (straightMeters(a, b) > limit) return null;
+        const m = walker?.distance(a, b, limit) ?? walkMeters(a, b);
         const min = walkMinutes(m);
-        if (min > WALK_ONLY_MAX_MIN) return null;
+        if (!Number.isFinite(m) || min > WALK_ONLY_MAX_MIN) return null;
         return {
             walkOnly: true,
             key: 'walk',

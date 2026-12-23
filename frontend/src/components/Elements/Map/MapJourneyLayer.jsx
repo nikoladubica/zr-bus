@@ -3,14 +3,12 @@ import { Layer, Marker, Source } from 'react-map-gl/maplibre';
 
 import { MAP_COLORS } from './mapStyles';
 import { LineBadge } from '../../UI';
-import { slicePath } from '../../../utils/mapGeometry';
+import { slicePath, walkLegPath } from '../../../utils/mapGeometry';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import useLanguage from '../../../hooks/useLanguage';
 import useStore from '../../../store/client/useStore';
 
 const ROUND = { 'line-join': 'round', 'line-cap': 'round' };
-
-const lngLat = (point) => [Number(point.lng), Number(point.lat)];
 
 const labelClass =
     'flex items-center gap-1.5 py-[3px] pr-2 pl-1 rounded-[9px] bg-surface text-ink text-xs font-bold whitespace-nowrap shadow-pop-sm';
@@ -30,7 +28,7 @@ const MapJourneyLayer = () => {
             if (leg.type === 'walk') {
                 lines.push({
                     type: 'Feature',
-                    geometry: { type: 'LineString', coordinates: [lngLat(leg.from), lngLat(leg.to)] },
+                    geometry: { type: 'LineString', coordinates: walkLegPath(leg) },
                     properties: { kind: 'walk' },
                 });
                 return;

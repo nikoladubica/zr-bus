@@ -14,21 +14,22 @@ export const toPlannerPlace = (place) => {
     return { kind: 'point', lat: place.lat, lng: place.lng, label: place.label };
 };
 
-export const buildJourney = ({ option, from, to, stopsById, routes }) => {
+// walker (utils/walkGraph), when given, adds `path` ([[lng, lat], …] along streets) to walk legs.
+export const buildJourney = ({ option, from, to, stopsById, routes, walker = null }) => {
     if (!option || !from || !to) return null;
     const locationOf = (id) => stopsById.get(id)?.location;
     const origin = { lat: from.lat, lng: from.lng, isUser: from.kind === 'me' };
     const destination = { lat: to.lat, lng: to.lng, label: to.label, time: clockLabel(option.arr) };
     const legs = [];
 
+    const pushWalk = (a, b) => {
+        if (a && b) legs.push({ type: 'walk', from: a, to: b, path: walker?.path(a, b) ?? null });
+    };
+
     if (option.walkOnly) {
-        legs.push({ type: 'walk', from: origin, to: destination });
+        pushWalk(origin, destination);
         return { origin, destination, legs };
     }
-
-    const pushWalk = (a, b) => {
-        if (a && b) legs.push({ type: 'walk', from: a, to: b });
-    };
 
     const firstStop = locationOf(option.legs[0].fromLocationId);
     if (option.access?.from?.min > 0 && firstStop) pushWalk(origin, pointOf(firstStop));

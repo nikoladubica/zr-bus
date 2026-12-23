@@ -244,6 +244,11 @@ const messages = {
         lat: 'Po redu vožnje, bez praćenja vozila u realnom vremenu. Sva vremena dolaze iz objavljenog reda vožnje prevoznika NetBus.',
         en: 'Scheduled times only, no real-time vehicle tracking. Every time comes from the timetable published by the operator, NetBus.',
     },
+    'about.sourcesMaps': {
+        lat: 'Adrese: Republički geodetski zavod, Adresni registar (otvoreni podaci, Licenca za otvorene podatke Republike Srbije). Mapa i pešačke putanje: © OpenStreetMap contributors (ODbL).',
+        cyr: 'Адресе: Републички геодетски завод, Адресни регистар (отворени подаци, Лиценца за отворене податке Републике Србије). Мапа и пешачке путање: © OpenStreetMap contributors (ODbL).',
+        en: 'Addresses: Republic Geodetic Authority of Serbia (RGZ), Address Register (open data, Open Data Licence of the Republic of Serbia). Map and walking paths: © OpenStreetMap contributors (ODbL).',
+    },
     'about.weekend': {
         lat: 'Red vožnje za subotu i nedelju još nije unet.',
         en: 'The Saturday and Sunday timetables have not been entered yet.',
@@ -285,6 +290,12 @@ const messages = {
     'planner.sectionSaved': { lat: 'Sačuvano', en: 'Saved' },
     'planner.sectionKey': { lat: 'Važna mesta', en: 'Key places' },
     'planner.sectionStops': { lat: 'Stanice', en: 'Stops' },
+    'planner.sectionAddresses': { lat: 'Adrese', en: 'Addresses' },
+    'planner.addressNearest': { lat: 'Najbliža: {name} · {n} min hoda', en: 'Nearest: {name} · {n} min walk' },
+    'planner.addressNoStop': { lat: 'Nema stanice u blizini', en: 'No stop nearby' },
+    'planner.addressLoading': { lat: 'Učitavam adresu…', en: 'Loading address…' },
+    'planner.addressMissing': { lat: 'Adresa nije pronađena', en: 'Address not found' },
+    'planner.nearestStopHint': { lat: 'Najbliža stanica je {name}, {dist} pešice.', en: 'The nearest stop is {name}, {dist} on foot.' },
     'planner.departures': { lat: 'Polasci', en: 'Departures' },
     'planner.departuresFor': { lat: 'Polasci sa stanice {name}', en: 'Departures from {name}' },
     'planner.noResults': { lat: 'Nema rezultata za „{q}"', en: 'No results for "{q}"' },
@@ -456,6 +467,7 @@ const messages = {
     'lines.hub': { lat: 'čvorište', en: 'hub' },
 
     'search.places': { lat: 'Mesta', en: 'Places' },
+    'search.addresses': { lat: 'Adrese', en: 'Addresses' },
     'search.results': { lat: 'Rezultati pretrage', en: 'Search results' },
     'search.lineTo': { lat: 'Linija {n}', en: 'Line {n}' },
     'guide.eyebrow': { lat: 'Vodič za nove u gradu', en: 'A guide for newcomers' },

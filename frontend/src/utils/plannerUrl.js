@@ -1,3 +1,5 @@
+import { parseAddressParam } from './addresses';
+
 export const clockToMinutes = (value) => {
     const match = /^(\d{1,2}):(\d{2})$/.exec(value ?? '');
     if (!match) return null;
@@ -20,6 +22,10 @@ export const parsePlaceParam = (raw) => {
     const rest = raw.slice(split + 1);
     if (kind === 'stop' && /^\d+$/.test(rest)) return { type: 'stop', locationId: Number(rest) };
     if (kind === 'place' && rest) return { type: 'place', id: rest };
+    if (kind === 'addr') {
+        const address = parseAddressParam(rest);
+        if (address) return { type: 'addr', ...address };
+    }
     if (kind === 'pt') {
         const [lat, lng] = rest.split(',').map(Number);
         if (Number.isFinite(lat) && Number.isFinite(lng)) return { type: 'pt', lat, lng };
