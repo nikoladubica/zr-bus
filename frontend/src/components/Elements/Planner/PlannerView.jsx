@@ -341,7 +341,7 @@ const PlannerView = () => {
 
     return (
         <div
-            className="px-4 pt-0.5 pb-8"
+            className={isDesktop ? 'px-[22px] pt-[22px] pb-7' : 'px-4 pt-0.5 pb-8'}
             onKeyDown={(event) => {
                 if (event.key !== 'Escape' || !timeOpen) return;
                 event.preventDefault();
@@ -349,7 +349,11 @@ const PlannerView = () => {
             }}
         >
             {isDesktop && <Eyebrow>{t('planner.eyebrow')}</Eyebrow>}
-            <h1 className="mt-0 mb-3.5 text-[25px]! leading-[1.1] font-extrabold tracking-[-0.025em] text-ink">
+            <h1
+                className={`mb-3.5 leading-[1.1] font-extrabold text-ink ${
+                    isDesktop ? 'mt-2 text-[26px]! tracking-[-0.03em]' : 'mt-0 text-[25px]! tracking-[-0.025em]'
+                }`}
+            >
                 {to ? t('planner.headingHow') : t('planner.headingWhere')}
             </h1>
             <PlanForm
