@@ -8,10 +8,12 @@ import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
 import { LinesRoutes } from './lines-routes.entity';
 import { LINES_ROUTES_REPOSITORY } from 'src/utils/constants';
+import { LINE_CATEGORIES } from 'src/lines/lines.entity';
 
 // OpenRouteService directions endpoint — returns a GeoJSON LineString snapped to roads.
+// api.openrouteservice.org was retired in Nov 2026 (HTTP 410); same API key works here.
 const ORS_URL =
-    'https://api.openrouteservice.org/v2/directions/driving-car/geojson';
+    'https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson';
 
 // https://openrouteservice.org/dev/#/api-docs/v2/directions/{profile}/geojson/post
 
@@ -23,10 +25,14 @@ export class LinesRoutesService {
         private config: ConfigService,
     ) {}
 
-    async findAll() {
-        return this.linesRoutesRepository
+    async findAll(category?: string) {
+        const query = this.linesRoutesRepository
             .createQueryBuilder('ll')
-            .innerJoin('ll.lines', 'lines')
+            .innerJoin('ll.lines', 'lines');
+        if ((LINE_CATEGORIES as readonly string[]).includes(category)) {
+            query.where('lines.category = :category', { category });
+        }
+        return query
             .select([
                 'll.id AS id',
                 'ST_AsGeoJSON(ll.route) AS route',

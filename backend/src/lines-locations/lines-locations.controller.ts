@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Param, Body, Query, UseGuards } from '@nestjs/common';
 import { LinesLocationsService } from './lines-locations.service';
 import { CreateLinesLocationDto } from './dto/create-lines-location.dto';
 import { ReorderLinesLocationDto } from './dto/reorder-lines-location.dto';
@@ -11,8 +11,8 @@ export class LinesLocationsController {
     constructor(private readonly service: LinesLocationsService) {}
 
     @Get()
-    findAll() {
-        return this.service.findAll();
+    findAll(@Query('category') category?: string) {
+        return this.service.findAll(category);
     }
 
     @Get(':lineId')

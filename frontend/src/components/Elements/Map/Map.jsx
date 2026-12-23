@@ -1,40 +1,50 @@
-import { useEffect, useMemo } from 'react';
-import {
-    MapContainer,
-    TileLayer,
-    CircleMarker,
-    Polyline,
-    Pane,
-} from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import MapGL, { AttributionControl, ScaleControl } from 'react-map-gl/maplibre';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { useLocation } from 'react-router';
 
-import MapChangeView from './MapChangeView';
-
-import { getClosestStation } from '../../../utils/helpers';
+import MapBusLayer, { BUS_HIT_LAYER_ID, BUS_LAYER_ID } from './MapBusLayer';
+import MapCameraControls from './MapCameraControls';
+import MapFit from './MapFit';
+import MapHoverTips from './MapHoverTips';
+import MapJourneyLayer from './MapJourneyLayer';
+import MapLabels from './MapLabels';
+import MapNetworkLayers, { HIT_LAYER_ID, STOPS_LAYER_ID } from './MapNetworkLayers';
+import MapStopPopup from './MapStopPopup';
+import MapUserLayer from './MapUserLayer';
+import { getHomeStyle, maplibregl, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED, TILES_BOUNDS } from './mapStyles';
+import { buildSampleJourney } from '../../../utils/sampleJourney';
+import { position } from '../../../utils/enums';
+import useMapNetwork from '../../../hooks/useMapNetwork';
+import useMediaQuery from '../../../hooks/useMediaQuery';
 import useStore from '../../../store/client/useStore';
-import { useScript } from '../../../context/ScriptContext.jsx';
+import useLanguage from '../../../hooks/useLanguage';
 import { useTheme } from '../../../context/ThemeContext.jsx';
-import { useRetro } from '../../../context/RetroContext.jsx';
 
-const Map = () => {
-    const { script } = useScript();
+const INTERACTIVE_LAYERS = [BUS_LAYER_ID, BUS_HIT_LAYER_ID, STOPS_LAYER_ID, HIT_LAYER_ID];
+const BUS_LAYERS = [BUS_LAYER_ID, BUS_HIT_LAYER_ID];
+const LINE_HOVER_LAYERS = [...BUS_LAYERS, HIT_LAYER_ID];
+
+const Map = ({ onStopClick, onLineClick }) => {
+    const { t } = useLanguage();
     const { theme } = useTheme();
-    const { retro } = useRetro();
     const data = useStore((state) => state.data);
-    const line = useStore((state) => state.line);
-    const linesLocations = useStore((state) => state.linesLocations);
-    const currentLocation = useStore((state) => state.currentLocation);
     const mapCenter = useStore((state) => state.mapCenter);
     const mapZoom = useStore((state) => state.mapZoom);
     const fetchLines = useStore((state) => state.fetchLines);
-    const filterLineById = useStore((state) => state.filterLineById);
     const getCurrentLocation = useStore((state) => state.getCurrentLocation);
-    const selectedStopId = useStore((state) => state.selectedStopId);
     const fetchStopDepartures = useStore((state) => state.fetchStopDepartures);
     const isLoading = useStore((state) => state.isLoading);
     const error = useStore((state) => state.error);
     const geoError = useStore((state) => state.geoError);
     const fetchAllLinesLocations = useStore((state) => state.fetchAllLinesLocations);
+    const openStopPopup = useStore((state) => state.openStopPopup);
+    const closeStopPopup = useStore((state) => state.closeStopPopup);
+    const storeHoverStop = useStore((state) => state.mapView.hoverStop);
+
+    const mapRef = useRef(null);
+    const [cursor, setCursor] = useState('');
+    const hasCenter = mapCenter?.lat != null && mapCenter?.lng != null;
 
     useEffect(() => {
         fetchLines();
@@ -45,45 +55,110 @@ const Map = () => {
     }, [getCurrentLocation]);
 
     useEffect(() => {
-        filterLineById(1);
-    }, [data, filterLineById]);
-
-    useEffect(() => {
         fetchAllLinesLocations();
     }, [fetchAllLinesLocations]);
 
-    const uniqueStops = useMemo(() => {
-        const byLocation = {};
-        linesLocations.forEach((marker) => {
-            const locId = marker?.locations?.id;
-            if (!byLocation[locId]) {
-                byLocation[locId] = { locationId: locId, location: marker.locations, entries: [] };
-            }
-            byLocation[locId].entries.push({ id: marker.id, stop_number: marker.stop_number, lines: marker.lines });
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || mapCenter?.lat == null || mapCenter?.lng == null) return;
+        map.flyTo({
+            center: [Number(mapCenter.lng), Number(mapCenter.lat)],
+            zoom: mapZoom,
+            padding: useStore.getState().mapInsets,
         });
-        return Object.values(byLocation).map((s) => ({
-            ...s,
-            entries: s.entries.sort((a, b) => a.stop_number - b.stop_number),
-        }));
-    }, [linesLocations]);
+    }, [mapCenter, mapZoom]);
 
-    const closestStation = useMemo(() => {
-        const station = getClosestStation(linesLocations, currentLocation);
+    const handleLoad = useCallback(
+        (event) => event.target.getCanvas().setAttribute('aria-label', t('map.canvasLabel')),
+        [t],
+    );
 
-        return station?.coords ? (
-            <CircleMarker
-                center={station?.coords}
-                className="leaflet-pulse"
-                radius={12}
-                pathOptions={{
-                    color: line?.hex_color || '#404040',
-                    weight: 0,
-                    fillColor: line?.hex_color || '#404040',
-                    fillOpacity: 0.3,
-                }}
-            />
-        ) : null;
-    }, [linesLocations, currentLocation]);
+    const network = useMapNetwork();
+    const { stops, stopsById } = network;
+    const allLinesLocations = useStore((state) => state.allLinesLocations);
+    const mode = useStore((state) => state.mapView.mode);
+    const selectedLine = useStore((state) => state.mapView.selectedLine);
+    const selectedDirection = useStore((state) => state.mapView.selectedDirection);
+    const setMapView = useStore((state) => state.setMapView);
+    const isDesktop = useMediaQuery('(min-width: 1024px)');
+    const city3d = useStore((state) => state.city3d);
+    const selectBus = useStore((state) => state.selectBus);
+    const stopLabelsHidden = useStore((state) => state.stopLabelsHidden);
+    const { pathname } = useLocation();
+    const showBuses = isDesktop && city3d && pathname !== '/kreni';
+    const [hoverStopId, setHoverStopId] = useState(null);
+    const [hoverLine, setHoverLine] = useState(null);
+
+    const selected = mode === 'line' ? selectedLine : null;
+
+    const lineStops = useMemo(() => {
+        if (!selected) return { ids: [], color: null, terminals: [] };
+        const entries = allLinesLocations.filter((entry) => String(entry?.lines?.number) === selected);
+        const ids = [...new Set(entries.map((entry) => entry?.locations?.id))];
+        const direction = entries.some((entry) => entry?.lines?.direction === selectedDirection) ? selectedDirection : null;
+        const ordered = entries
+            .filter((entry) => direction === null || entry?.lines?.direction === direction)
+            .sort((a, b) => a.stop_number - b.stop_number);
+        const terminals = [ordered[0], ordered[ordered.length - 1]]
+            .map((entry) => stopsById.get(entry?.locations?.id))
+            .filter(Boolean);
+        return { ids, color: network.colors[selected], terminals };
+    }, [selected, selectedDirection, allLinesLocations, stopsById, network.colors]);
+
+    const hubs = useMemo(
+        () => (isDesktop && (mode === 'network' || mode === 'nearby') ? stops.filter((stop) => stop.hub) : []),
+        [isDesktop, mode, stops],
+    );
+
+    const handleClick = useCallback((event) => {
+        const feature = event.features?.[0];
+        if (BUS_LAYERS.includes(feature?.layer?.id)) {
+            selectBus(feature.properties.tripId, feature.properties.number);
+            return;
+        }
+        selectBus(null);
+        if (feature?.layer?.id === STOPS_LAYER_ID) {
+            const locationId = feature.properties.locationId;
+            if (isDesktop && !onStopClick) openStopPopup(locationId);
+            else (onStopClick ?? fetchStopDepartures)(locationId);
+        } else if (feature?.layer?.id === HIT_LAYER_ID) {
+            onLineClick?.(feature.properties.number);
+        } else if (isDesktop) {
+            closeStopPopup();
+        }
+    }, [isDesktop, onStopClick, onLineClick, fetchStopDepartures, openStopPopup, closeStopPopup, selectBus]);
+
+    const handleMouseMove = useCallback((event) => {
+        const feature = event.features?.[0];
+        const layerId = feature?.layer?.id;
+        const lineNumber = LINE_HOVER_LAYERS.includes(layerId) ? feature.properties.number : null;
+        setCursor(layerId ? 'pointer' : '');
+        setHoverStopId(layerId === STOPS_LAYER_ID ? feature.properties.locationId : null);
+        setHoverLine(
+            isDesktop && lineNumber
+                ? { number: lineNumber, lng: event.lngLat.lng, lat: event.lngLat.lat }
+                : null,
+        );
+        if (mode === 'network' || mode === 'nearby') {
+            setMapView({ highlightLine: lineNumber });
+        }
+    }, [mode, setMapView, isDesktop]);
+
+    const handleMouseLeave = useCallback(() => {
+        setCursor('');
+        setHoverStopId(null);
+        setHoverLine(null);
+        if (mode === 'network' || mode === 'nearby') setMapView({ highlightLine: null });
+    }, [mode, setMapView]);
+
+    useEffect(() => {
+        if (!import.meta.env.DEV || !network.colors['1']) return;
+        if (new URLSearchParams(window.location.search).get('mapdemo') !== 'journey') return;
+        const journey = buildSampleJourney(data, allLinesLocations);
+        if (!journey) return;
+        setMapView({ mode: 'journey', journey });
+        useStore.getState().requestMapFit('journey');
+    }, [data, allLinesLocations, network.colors, setMapView]);
 
     if (isLoading && data.length === 0) {
         return (
@@ -91,7 +166,7 @@ const Map = () => {
                 <div className="flex flex-col items-center gap-3">
                     <div className="w-8 h-8 rounded-full border-2 dark:border-white/20 border-black/20 border-t-transparent animate-spin" />
                     <span className="text-sm dark:text-white/50 text-gray-500">
-                        {script === 'cyrillic' ? 'Учитавање...' : 'Učitavanje...'}
+                        {t('common.loading')}
                     </span>
                 </div>
             </div>
@@ -110,117 +185,52 @@ const Map = () => {
     }
 
     return (
-        <div className="relative w-full h-full">
-            <MapContainer
-                className="MapContainer w-full h-full"
-                center={mapCenter}
-                zoom={mapZoom}
-                scrollWheelZoom={true}
-                zoomControl={false}
+        <div className="home-map relative w-full h-full">
+            <MapGL
+                ref={mapRef}
+                mapLib={maplibregl}
+                rotateSpeed={ORBIT_ROTATE_SPEED}
+                pitchSpeed={ORBIT_PITCH_SPEED}
+                initialViewState={{
+                    longitude: Number(hasCenter ? mapCenter.lng : position.lng),
+                    latitude: Number(hasCenter ? mapCenter.lat : position.lat),
+                    zoom: mapZoom,
+                }}
+                mapStyle={getHomeStyle(theme)}
+                maxBounds={TILES_BOUNDS}
+                minZoom={11}
+                maxZoom={19}
+                maxPitch={70}
+                style={{ width: '100%', height: '100%' }}
+                attributionControl={false}
+                interactiveLayerIds={INTERACTIVE_LAYERS}
+                cursor={cursor}
+                onMouseMove={handleMouseMove}
+                onMouseLeave={handleMouseLeave}
+                onClick={handleClick}
+                onLoad={handleLoad}
             >
-                <MapChangeView center={mapCenter} zoom={mapZoom} />
-                <TileLayer
-                    key={retro ? 'retro' : theme}
-                    url={
-                        retro
-                            ? 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
-                            : (theme === 'dark'
-                                ? 'https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png'
-                                : 'https://cartodb-basemaps-{s}.global.ssl.fastly.net/light_all/{z}/{x}/{y}.png')
-                    }
-                    subdomains={retro || theme === 'light' ? ['a', 'b', 'c'] : []}
+                <AttributionControl compact position="top-right" />
+                <ScaleControl unit="metric" position="bottom-right" />
+                <MapCameraControls />
+                <MapFit stops={stops} />
+
+                <MapNetworkLayers network={network} stopsOnLine={lineStops} />
+                <MapJourneyLayer />
+                {showBuses && <MapBusLayer />}
+                {!stopLabelsHidden && <MapLabels hubs={hubs} terminals={lineStops.terminals} />}
+                <MapHoverTips
+                    stop={stopsById.get(hoverStopId ?? storeHoverStop) ?? null}
+                    line={hoverLine}
+                    colors={network.colors}
                 />
+                {isDesktop && <MapStopPopup />}
 
-                {/* Bus Stops */}
-                {uniqueStops.length > 0 && (
-                    <Pane name="stopsPane" style={{ zIndex: 650 }}>
-                        {uniqueStops.map((stop) => {
-                            const isSelected = selectedStopId === stop.locationId;
-                            return (
-                                <CircleMarker
-                                    key={`marker_${stop.locationId}`}
-                                    center={[stop.location?.lat, stop.location?.lng]}
-                                    radius={isSelected ? 9 : 6}
-                                    pathOptions={
-                                        isSelected
-                                            ? {
-                                                color: '#ffffff',
-                                                weight: 2.5,
-                                                fillColor: line?.hex_color || '#404040',
-                                                fillOpacity: 1,
-                                            }
-                                            : {
-                                                color: line?.hex_color || '#404040',
-                                                weight: 1,
-                                                fillColor: '#ffffff',
-                                                fillOpacity: 1,
-                                            }
-                                    }
-                                    eventHandlers={{
-                                        click: () => fetchStopDepartures(stop.locationId),
-                                    }}
-                                />
-                            );
-                        })}
-                    </Pane>
-                )}
-
-                {/* Marking the closest station */}
-                {closestStation}
-
-                {/* Route Line */}
-                {!!line && !!line?.route?.coordinates ? (
-                    <Polyline
-                        key={line.id}
-                        positions={line.route.coordinates.map(
-                            ([lng, lat]) => [lat, lng],
-                        )}
-                        pathOptions={{
-                            color: line?.hex_color || '#404040',
-                        }}
-                        dashArray={line?.direction === 'B' ? '4, 10' : ''}
-                    />
-                ) : null}
-
-                {/* Current Location */}
-                {!!currentLocation?.lat && !!currentLocation?.lng && (
-                    <>
-                        {/* Outer glow */}
-                        <CircleMarker
-                            className="leaflet-pulse"
-                            center={[
-                                currentLocation.lat,
-                                currentLocation.lng,
-                            ]}
-                            radius={12}
-                            pathOptions={{
-                                color: '#2286ff',
-                                weight: 0,
-                                fillColor: '#2286ff',
-                                fillOpacity: 0.3,
-                            }}
-                        />
-
-                        {/* Inner dot */}
-                        <CircleMarker
-                            center={[
-                                currentLocation.lat,
-                                currentLocation.lng,
-                            ]}
-                            radius={5}
-                            pathOptions={{
-                                color: '#ffffff',
-                                weight: 2,
-                                fillColor: '#2286ff',
-                                fillOpacity: 1,
-                            }}
-                        />
-                    </>
-                )}
-            </MapContainer>
+                <MapUserLayer stopsById={stopsById} />
+            </MapGL>
 
             {geoError && (
-                <div className="absolute bottom-4 right-4 z-[1000] px-3 py-1.5 rounded-full dark:bg-black/70 bg-white/80 backdrop-blur-xl border dark:border-white/10 border-black/10 shadow text-xs dark:text-white/60 text-gray-500">
+                <div role="status" className="absolute bottom-4 right-4 z-[1000] px-3 py-1.5 rounded-full bg-surface border border-hair shadow-pop-sm text-xs font-semibold text-ink-2">
                     ⚠ {geoError}
                 </div>
             )}

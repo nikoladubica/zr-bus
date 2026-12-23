@@ -14,9 +14,11 @@ export const LOCATIONS_API = `${API_URL}/locations`;
 export const LINES_LOCATIONS_API = `${API_URL}/lines-locations`;
 export const DEPARTURES_API = `${API_URL}/lines-locations-departures`;
 
-export const SURVEY_API = `${API_URL}/survey`;
+export const TIMETABLE = `${API_URL}/timetable`;
+export const SUBURBAN_API = `${API_URL}/suburban`;
 
-export const INTERCITY_LINES_API = `${API_URL}/lines/intercity`;
+export const SURVEY_API = `${API_URL}/survey`;
+export const OSM_API = `${API_URL}/osm`;
 
 export const authFetch = (url, options = {}) => {
     const token = localStorage.getItem('auth_token');

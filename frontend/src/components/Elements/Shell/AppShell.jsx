@@ -1,0 +1,59 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { Outlet, useLocation } from 'react-router';
+import { MapProvider } from 'react-map-gl/maplibre';
+
+import ClientOnly from '../Map/ClientOnly';
+import DesktopChrome from './DesktopChrome';
+import MobileChrome from './MobileChrome';
+import { resolveShellRoute } from './shellRoutes';
+import useMediaQuery from '../../../hooks/useMediaQuery';
+import useStore from '../../../store/client/useStore';
+
+const Map = lazy(() => import('../Map/Map'));
+
+const MapFallback = () => (
+    <div className="w-full h-full flex items-center justify-center bg-surface-2">
+        <div className="w-8 h-8 rounded-full border-2 border-surface-3 border-t-transparent animate-spin" />
+    </div>
+);
+
+const AppShell = () => {
+    const isDesktop = useMediaQuery('(min-width: 1024px)');
+    const { pathname } = useLocation();
+    const route = resolveShellRoute(pathname);
+    const snapSheetTo = useStore((state) => state.snapSheetTo);
+
+    useEffect(() => {
+        snapSheetTo(route.snap);
+    }, [route.key, route.snap, snapSheetTo]);
+
+    return (
+        <MapProvider>
+            <div className="fixed inset-0 overflow-hidden bg-bg text-ink text-left">
+                <div className="absolute inset-0">
+                    <ClientOnly fallback={<MapFallback />}>
+                        {() => (
+                            <Suspense fallback={<MapFallback />}>
+                                <Map />
+                            </Suspense>
+                        )}
+                    </ClientOnly>
+                </div>
+
+                {pathname === '/kreni' ? (
+                    <Outlet />
+                ) : isDesktop ? (
+                    <DesktopChrome route={route}>
+                        <Outlet />
+                    </DesktopChrome>
+                ) : (
+                    <MobileChrome>
+                        <Outlet />
+                    </MobileChrome>
+                )}
+            </div>
+        </MapProvider>
+    );
+};
+
+export default AppShell;

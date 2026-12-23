@@ -2,12 +2,14 @@ import { Injectable, Inject } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { Lines } from 'src/lines/lines.entity';
 import { LINES_REPOSITORY } from 'src/utils/constants';
+import { SuburbanService } from 'src/suburban/suburban.service';
 
 @Injectable()
 export class SitemapService {
     constructor(
         @Inject(LINES_REPOSITORY)
         private linesRepository: Repository<Lines>,
+        private suburbanService: SuburbanService,
     ) {}
 
     async buildXml(): Promise<string> {
@@ -18,13 +20,42 @@ export class SitemapService {
 
         const staticUrls = [
             `${siteUrl}/`,
+            `${siteUrl}/planer`,
+            `${siteUrl}/linije`,
+            `${siteUrl}/vodic`,
             `${siteUrl}/o-nama`,
             `${siteUrl}/red-voznje`,
+            `${siteUrl}/prigradski`,
+            `${siteUrl}/autobus/novi-sad-zrenjanin`,
+            `${siteUrl}/autobus/zrenjanin-novi-sad`,
+            `${siteUrl}/autobus/beograd-zrenjanin`,
+            `${siteUrl}/autobus/kikinda-zrenjanin`,
         ];
 
-        const lineUrls = lines.map((line) => `${siteUrl}/red-voznje/${line.id}`);
+        const cityLines = lines.filter(
+            (line) => (line.category ?? 'city') === 'city',
+        );
+        const numberUrls = [
+            ...new Set(
+                cityLines
+                    .filter((line) => line.number != null)
+                    .map((line) => String(line.number).toLowerCase()),
+            ),
+        ].map((number) => `${siteUrl}/linije/${number}`);
+        const lineUrls = cityLines.map(
+            (line) => `${siteUrl}/red-voznje/${line.id}`,
+        );
 
-        const allUrls = [...staticUrls, ...lineUrls];
+        const villageUrls = (await this.suburbanService.listVillages()).map(
+            (village) => `${siteUrl}/prigradski/${village.slug}`,
+        );
+
+        const allUrls = [
+            ...staticUrls,
+            ...numberUrls,
+            ...lineUrls,
+            ...villageUrls,
+        ];
 
         const urlEntries = allUrls
             .map(

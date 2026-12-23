@@ -6,6 +6,7 @@ import {
     Delete,
     Param,
     Body,
+    Query,
     UseGuards,
 } from '@nestjs/common';
 import { LinesRoutesService } from './lines-routes.service';
@@ -21,8 +22,8 @@ export class LinesRoutesController {
     constructor(private readonly service: LinesRoutesService) {}
 
     @Get()
-    findAll() {
-        return this.service.findAll();
+    findAll(@Query('category') category?: string) {
+        return this.service.findAll(category);
     }
 
     @Post('generate')

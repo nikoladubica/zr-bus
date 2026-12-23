@@ -21,6 +21,15 @@ registerRoute(
   })
 );
 
+// Planner data (addresses, walking graph): fetched on first use, then served from cache and refreshed.
+registerRoute(
+  ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/data/') && url.pathname.endsWith('.json'),
+  new StaleWhileRevalidate({
+    cacheName: 'planner-data',
+    plugins: [new CacheableResponsePlugin({ statuses: [200] })],
+  })
+);
+
 const pending = new Map();
 
 self.addEventListener('message', (event) => {

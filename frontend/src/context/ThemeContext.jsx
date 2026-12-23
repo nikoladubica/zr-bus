@@ -1,25 +1,45 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
-const ThemeContext = createContext('dark');
+const ThemeContext = createContext({ theme: 'light', toggleTheme: () => {}, setTheme: () => {} });
+
+const readStored = () => {
+    if (typeof localStorage === 'undefined') return null;
+    const v = localStorage.getItem('theme');
+    return v === 'light' || v === 'dark' ? v : null;
+};
+
+const systemTheme = () =>
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light';
 
 export const ThemeProvider = ({ children }) => {
-    const [theme, setTheme] = useState(
-        () => (typeof localStorage !== 'undefined' ? localStorage.getItem('theme') : null) || 'dark',
-    );
+    const [choice, setChoice] = useState(readStored);
+    const [system, setSystem] = useState(systemTheme);
+    const theme = choice || system;
+
+    useEffect(() => {
+        const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+        if (!mq) return undefined;
+        const onChange = () => setSystem(mq.matches ? 'dark' : 'light');
+        onChange();
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+    }, []);
 
     useEffect(() => {
         document.documentElement.classList.toggle('dark', theme === 'dark');
     }, [theme]);
 
-    const toggleTheme = () =>
-        setTheme((t) => {
-            const next = t === 'dark' ? 'light' : 'dark';
-            if (typeof localStorage !== 'undefined') localStorage.setItem('theme', next);
-            return next;
-        });
+    const setTheme = useCallback((next) => {
+        localStorage.setItem('theme', next);
+        setChoice(next);
+    }, []);
+
+    const toggleTheme = useCallback(() => setTheme(theme === 'dark' ? 'light' : 'dark'), [theme, setTheme]);
 
     return (
-        <ThemeContext.Provider value={{ theme, toggleTheme }}>
+        <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
             {children}
         </ThemeContext.Provider>
     );

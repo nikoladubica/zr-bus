@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Public transit app for Zrenjanin, Serbia. Shows bus routes on an interactive map, lets users find their nearest stop, and will eventually display departure schedules. Bilingual (Latin + Cyrillic Serbian).
+Public transit app for Zrenjanin, Serbia. Shows bus routes on an interactive map, nearby departures with walk-aware countdowns, a door-to-door trip planner, a live walk-to-stop mode (Kreni), saved places, a newcomer guide and timetables. Three UI languages: Latinica, Ćirilica, English.
 
 ## Architecture
 
@@ -11,28 +11,32 @@ Monorepo with two packages:
 | Layer | Tech | Port |
 |---|---|---|
 | Backend | NestJS 10 + TypeORM + MariaDB | 3000 |
-| Frontend | React 19 + Vite + Zustand + Leaflet | 5173 |
+| Frontend | React 19 + Vite + Zustand + MapLibre GL (react-map-gl) | 5173 |
 
 ```
 zr-bus/
-├── backend/        NestJS REST API
+├── backend/        NestJS REST API (global prefix /api)
 │   └── src/
 │       ├── database/           TypeORM data source + custom DB module
 │       ├── lines/              Bus lines (number, color, direction)
 │       ├── lines-locations/    Junction: which stops belong to which line
-│       ├── lines-locations-departures/  Departure schedules (incomplete)
+│       ├── lines-locations-departures/  Departure rows
 │       ├── lines-routes/       GIS polyline routes (ST_AsGeoJSON)
-│       └── locations/          Bus stops (lat/lng, names)
-└── frontend/       React SPA
+│       ├── locations/          Bus stops (lat/lng, names)
+│       ├── timetable/          Compact timetable endpoint for the planner and boards
+│       └── sitemap/            Dynamic /sitemap.xml
+└── frontend/       React SPA, prerendered by ssg.mjs
     └── src/
-        ├── assets/             Icons, images
         ├── components/
-        │   ├── Elements/       Header, Footer, Map, MapLineSwitcher
-        │   ├── Pages/          Home, About
-        │   └── UI/             Button, Card (reusable)
-        ├── context/            ThemeContext, ScriptContext (stubs)
-        ├── store/client/       Zustand store (createLineSlice)
-        └── utils/              api.js (endpoints), enums.js (tiles, defaults), helpers.js (Haversine)
+        │   ├── Elements/       Shell/ (AppShell, mobile + desktop chrome), Map/, Blizu/ (mobile home), Explore/ (desktop home), Planner/, Kreni/, Lines/, Saved/, Guide/, Page/ (PageFrame for secondary pages)
+        │   ├── Pages/          Route components (Home, Planner, Lines, Saved, Guide, Kreni, About, Timetable, InterCityRoute, admin pages)
+        │   └── UI/             Primitives: LineBadge, Icon, IconButton, Chip, TimeChip, SegmentedControl, Card, Eyebrow, Countdown, StatusPill, BottomSheet, Toast (barrel: index.js)
+        ├── config/             keyPlaces.js, lineDirections.js (manual overrides)
+        ├── context/            ThemeContext (light/dark), LanguageContext, SSGDataContext
+        ├── hooks/              useLanguage, useTransit, useTimetable, useNow, useMapNetwork, useTripPlan, ...
+        ├── i18n/               messages.js (lat/cyr/en), transliterate.js, format.js
+        ├── store/client/       Zustand store (createLineSlice, createPlacesSlice, createAuthSlice)
+        └── utils/              api.js, helpers.js, mapView.js (overlay API), planner/ (trip engine), simulation/ (3D buses by timetable), walking.js, departures.js, plannerUrl.js
 ```
 
 ## Dev Commands
@@ -52,6 +56,8 @@ Tables: `lines`, `locations`, `lines_locations`, `lines_locations_departures`, `
 
 Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_AsGeoJSON` to return GeoJSON.
 
+`lines.category` is `city | intercity | suburban | train`; the city map, planner and timetable use `city` only. Suburban lines (one per village, A = Zrenjanin → village, B = back) start at the bus station stop; `locations.city` holds the village of every stop outside Zrenjanin. Departures carry `period` (all_year / school_year / school_holidays), `note` and `operator`.
+
 ## API Endpoints
 
 | Method | Path | Description |
@@ -63,31 +69,39 @@ Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_As
 | GET | /lines-routes | All route geometries |
 | GET | /lines-routes/:lineId | Route geometry for a specific line |
 | GET | /lines-locations-departures | All departures (relations incomplete) |
+| GET | /suburban | Villages (prigradska mesta) with the lines serving them |
+| GET | /suburban/:slug | One village: lines, stops, routes, departures |
+| GET | /timetable?day=workday\|saturday\|sunday | Compact city-line timetable: per line variant, ordered `[location_id, [minutes]]`; cached 10 min |
 
 ## Frontend State (Zustand)
 
-Single slice `createLineSlice` in `store/client/useStore.js`:
+One store (`store/client/useStore.js`) built from slices; always select with individual selectors.
 
-- `activeLine` — currently selected line id
-- `line` — active line object
-- `data` — all fetched route data
-- `linesLocations` — stops for active line
-- `currentLocation` — `{ lat, lng }` from geolocation
-- `mapCenter` / `mapZoom` — controls `MapChangeView`
+- `createLineSlice` — `data` (route geometry per line), `allLinesLocations` (stops per line), `timetables` / `timetableStatus` / `fetchTimetable(day)`, `getPlanner(day)`, `currentLocation`, `selectedStopId`, `stopPopup`, `favourites`, `kreni`, `sheetSnap`, `mapInsets`, `mapCenter` / `mapZoom` / `mapIs3d` (camera tilt only) / `city3d` (3D grad: buses and simulation bar)
+- `mapView` (in `createLineSlice`) — `mode` (network|nearby|line|journey), `highlightLine`, `selectedLine`, `selectedDirection`, `selectedStop`, `hoverStop`, `journey`, `walkTo`; plus `mapFit` / `requestMapFit`
+- `createPlacesSlice` — saved places (`places`, `setPlace`, `removePlace`, `reorderPlaces`), persisted in localStorage `zrbus_places`
+- Planner state lives in the URL (`/planer?from=…&to=…&at=…&mode=arr`, see `utils/plannerUrl.js`); the engine is `utils/planner/` (`createPlanner(...).plan(from, to, {at, mode})`)
 
-Key actions: `fetchLines()`, `fetchLinesLocations(lineId)`, `filterLineById(id)`, `getCurrentLocationWithRecenter()`
+## i18n
+
+`const { t, name, local, lang, fmtNumber } = useLanguage()`. Add keys to `i18n/messages.js` (`lat`, `en`; `cyr` is transliterated when omitted). `name(entity)` for stops/destinations (`lat_name`/`cyr_name`). No hard-coded user-facing strings in components.
 
 ## Map
 
-React-Leaflet 5. Multiple tile options in `utils/enums.js` (Grayscale, Light, OSM, Google). Default center: `45.38°N, 20.39°E` (Zrenjanin). Bidirectional routes: solid polyline for direction A, dashed for direction B.
+MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps style, `Map/mapStyles.js`), light and dark. Default center: `45.38°N, 20.39°E`. Screens never touch map layers directly: they use the overlay API in `utils/mapView.js` (`mapView.set(patch)`, `.get()`, `.reset()`, `.fit('core'|'all'|'journey'|bbox)`), which writes the store `mapView` that `Map/` layers render. Camera padding comes from `mapInsets` (sheet or panel size). Camera animation is skipped under `prefers-reduced-motion` (do not pass `essential: true`). While "3D grad" (`city3d`) is on, on desktop, `Map/MapBusLayer.jsx` draws buses driven by `utils/simulation/` (always the weekday timetable, not live data); it writes positions straight to the map source each frame, never to React or Zustand. The simulated time lives in `simClock` (`utils/simulation/clock.js`), which knows nothing about buses. Leaflet remains only in the admin pages (Admin, SurveyCapture, SurveyReview).
+
+## Accessibility and SEO
+
+- Focus ring via `--focus` token on every `:focus-visible`; Escape closes popovers, the time panel and full-height sheets; the bottom sheet is a non-modal `role="dialog"` with arrow-key snapping.
+- `LineBadge` has an accessible name ("Linija 10A"); `aria-live` only on the hero countdown and in Kreni.
+- Text colours meet WCAG AA in both themes; `LineBadge` picks the text colour with the higher contrast (luminance threshold 0.2).
+- Every public route is prerendered by `ssg.mjs` (also writes `dist/sitemap.xml`); each page sets its own `PageHead` (title, description, canonical). `/sacuvano` is noindex; `/kreni` is noindex and not prerendered.
 
 ## Known Incomplete Areas
 
-- `context/ThemeContext.js` — stub, theme switching not wired up
-- `context/ScriptContext.js` — stub, Latin/Cyrillic switcher not wired up
-- `Footer.jsx` — component exists but commented out in `App.jsx`
-- Departure schedules — entity and endpoint exist but UI not built
-- Debug `console.log` in `Map.jsx` around line 45–48
+- Weekend timetables: the DB only has weekday data, so Saturday and Sunday plans and boards are empty.
+- Guide fares section is a placeholder.
+- Departure reminders only work reliably while the app is open (no server push).
 
 ## Deployment — Required Environment Variables
 
@@ -95,11 +109,11 @@ Before building or deploying, copy each package's `.env.example` to `.env` and f
 
 **`backend/.env`** — `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.ddns.net`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator — `POST /lines-routes/generate`).
 
-**`frontend/.env`** — `VITE_API_URL` (backend origin, e.g. `https://api.zrbus.ddns.net`). Set at Vite build time; drives both the API base URL and the PWA service-worker cache pattern.
+**`frontend/.env`** — `VITE_API_URL` (backend origin including the `/api` prefix, e.g. `https://zrbus.ddns.net/api`). Set at Vite build time; drives the API base URL, the PWA service-worker cache pattern and the SSG data fetches. `VITE_SITE_URL` sets canonical and sitemap URLs.
 
 ## Coding Conventions
 
 - Backend: TypeScript, NestJS decorators, repository pattern
 - Frontend: JavaScript JSX (not TypeScript), functional components, Zustand for all shared state
-- Styling: Tailwind CSS 4, glassmorphic design, oklch gradients, dark theme
+- Styling: Tailwind CSS 4 with the token-based light/dark design system (`index.css` tokens, `components/UI` primitives); blue accent, line colours are the loudest element; no glassmorphism and no retro theme (the Windows look exists only in `admin.css`)
 - No comments unless the WHY is non-obvious

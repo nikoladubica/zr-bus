@@ -3,39 +3,35 @@
     text-align: center;
 }
 
-.leaflet-popup-content-wrapper {
-    background: rgba(15, 15, 25, 0.82) !important;
-    backdrop-filter: blur(20px) !important;
-    -webkit-backdrop-filter: blur(20px) !important;
-    border: 1px solid rgba(255, 255, 255, 0.13) !important;
-    border-radius: 14px !important;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
-    color: #ffffff !important;
-    min-width: 160px !important;
+/* Mobile: keep the attribution below the floating search bar. Desktop: move it to the bottom corner, clear of the right controls. */
+@media (max-width: 1023px) {
+    .home-map .maplibregl-ctrl-top-right {
+        top: calc(env(safe-area-inset-top, 0px) + 5rem);
+    }
+    .home-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-scale {
+        display: none;
+    }
 }
 
-.leaflet-popup-content {
-    margin: 12px 14px !important;
-    color: #ffffff !important;
+@media (min-width: 1024px) {
+    .home-map .maplibregl-ctrl-top-right {
+        top: auto;
+        bottom: 0;
+    }
 }
 
-.leaflet-popup-tip {
-    background: rgba(15, 15, 25, 0.82) !important;
-    box-shadow: none !important;
+.home-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-scale {
+    margin: 0 76px 20px 0;
+    padding: 0 4px;
+    background: transparent;
+    border-color: var(--ink-2);
+    color: var(--ink-2);
+    font-size: 11px;
+    font-weight: 750;
 }
 
-.leaflet-popup-close-button {
-    display: none !important;
-}
-
-.leaflet-pulse {
+.map-pulse {
     animation: pulse-opacity 1.5s ease-in-out infinite;
-}
-
-.animated-border {
-    background: linear-gradient(to right, #ffffff80, #ffffff33);
-    background-size: 300% 300%;
-    animation: border-rotate 2s linear infinite;
 }
 
 @keyframes pulse-opacity {
@@ -50,23 +46,9 @@
     }
 }
 
-@keyframes border-rotate {
-    0% {
-        background-position: 0% 50%;
-    }
-    20% {
-        background-position: 50% 100%;
-    }
-    40% {
-        background-position: 100% 50%;
-    }
-    60% {
-        background-position: 50% 0%;
-    }
-    80% {
-        background-position: 0% 0%;
-    }
-    100% {
-        background-position: 0% 50%;
+@media (prefers-reduced-motion: reduce) {
+    .map-pulse {
+        animation: none;
+        opacity: 0.3;
     }
 }
