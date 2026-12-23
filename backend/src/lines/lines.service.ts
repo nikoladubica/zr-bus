@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Repository } from 'typeorm';
-import { Lines } from './lines.entity';
+import { LINE_CATEGORIES, LineCategory, Lines } from './lines.entity';
 import { LinesRoutes } from 'src/lines-routes/lines-routes.entity';
 import { LINES_REPOSITORY, LINES_ROUTES_REPOSITORY } from 'src/utils/constants';
 import { CreateLineDto } from './dto/create-line.dto';
@@ -16,8 +16,10 @@ export class LinesService {
     ) {}
 
     async findAll(category?: string): Promise<Lines[]> {
-        if (category === 'city' || category === 'intercity') {
-            return this.linesRepository.find({ where: { category } });
+        if ((LINE_CATEGORIES as readonly string[]).includes(category)) {
+            return this.linesRepository.find({
+                where: { category: category as LineCategory },
+            });
         }
         return this.linesRepository.find();
     }

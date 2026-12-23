@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 
 export type DayType = 'workday' | 'weekend' | 'saturday' | 'sunday' | 'everyday';
+export type DeparturePeriod = 'all_year' | 'school_year' | 'school_holidays';
 
 @Entity('lines_locations_departures')
 export class LinesLocationsDepartures {
@@ -23,6 +24,19 @@ export class LinesLocationsDepartures {
         default: 'workday',
     })
     day_type: DayType;
+
+    @Column({
+        type: 'enum',
+        enum: ['all_year', 'school_year', 'school_holidays'],
+        default: 'all_year',
+    })
+    period: DeparturePeriod;
+
+    @Column({ length: 255, nullable: true })
+    note: string | null;
+
+    @Column({ length: 255, nullable: true })
+    operator: string | null;
 
     @Column({ type: 'decimal', precision: 6, scale: 2, nullable: true })
     price: number | null;

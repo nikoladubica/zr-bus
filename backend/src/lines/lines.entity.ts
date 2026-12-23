@@ -2,6 +2,14 @@ import { LinesLocations } from 'src/lines-locations/lines-locations.entity';
 import { LinesRoutes } from 'src/lines-routes/lines-routes.entity';
 import { Entity, Column, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
+export const LINE_CATEGORIES = [
+    'city',
+    'intercity',
+    'suburban',
+    'train',
+] as const;
+export type LineCategory = (typeof LINE_CATEGORIES)[number];
+
 @Entity('lines')
 export class Lines {
     @PrimaryGeneratedColumn()
@@ -24,10 +32,10 @@ export class Lines {
 
     @Column({
         type: 'enum',
-        enum: ['city', 'intercity'],
+        enum: LINE_CATEGORIES,
         default: 'city',
     })
-    category: 'city' | 'intercity';
+    category: LineCategory;
 
     @Column({ length: 255, nullable: true })
     operator: string | null;
