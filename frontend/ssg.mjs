@@ -37,13 +37,24 @@ try {
     console.warn('[SSG] Could not fetch /lines — building with static routes only:', err.message);
 }
 
+let villageRoutes = [];
+let villages = [];
+try {
+    const res = await fetch(`${apiUrl}/suburban`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    villages = await res.json();
+    villageRoutes = villages.map((v) => `/prigradski/${v.slug}`);
+} catch (err) {
+    console.warn('[SSG] Could not fetch /suburban — building without village pages:', err.message);
+}
+
 const corridorRoutes = [
     '/autobus/novi-sad-zrenjanin',
     '/autobus/zrenjanin-novi-sad',
     '/autobus/beograd-zrenjanin',
     '/autobus/kikinda-zrenjanin',
 ];
-const allRoutes = [...staticRoutes, ...lineNumberRoutes, ...lineRoutes, ...corridorRoutes];
+const allRoutes = [...staticRoutes, ...lineNumberRoutes, ...lineRoutes, ...corridorRoutes, '/prigradski', ...villageRoutes];
 
 for (const routePath of noindexRoutes) {
     try {
@@ -64,6 +75,21 @@ async function fetchLoaderData(routePath) {
     if (routePath === '/red-voznje') {
         const cityLines = allLines.filter((l) => (l.category ?? 'city') === 'city');
         return cityLines.length > 0 ? { lines: cityLines } : null;
+    }
+
+    if (routePath === '/prigradski') {
+        return villages.length > 0 ? { villages } : null;
+    }
+
+    const villageMatch = routePath.match(/^\/prigradski\/([\w-]+)$/);
+    if (villageMatch) {
+        try {
+            const res = await fetch(`${apiUrl}/suburban/${villageMatch[1]}`);
+            return res.ok ? { village: await res.json() } : null;
+        } catch (err) {
+            console.warn(`[SSG] village loader failed for ${routePath}:`, err.message);
+            return null;
+        }
     }
 
     const corridorMatch = routePath.match(/^\/autobus\/([\w-]+)$/);

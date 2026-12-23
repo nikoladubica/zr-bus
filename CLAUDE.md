@@ -56,6 +56,8 @@ Tables: `lines`, `locations`, `lines_locations`, `lines_locations_departures`, `
 
 Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_AsGeoJSON` to return GeoJSON.
 
+`lines.category` is `city | intercity | suburban | train`; the city map, planner and timetable use `city` only. Suburban lines (one per village, A = Zrenjanin → village, B = back) start at the bus station stop; `locations.city` holds the village of every stop outside Zrenjanin. Departures carry `period` (all_year / school_year / school_holidays), `note` and `operator`.
+
 ## API Endpoints
 
 | Method | Path | Description |
@@ -67,6 +69,8 @@ Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_As
 | GET | /lines-routes | All route geometries |
 | GET | /lines-routes/:lineId | Route geometry for a specific line |
 | GET | /lines-locations-departures | All departures (relations incomplete) |
+| GET | /suburban | Villages (prigradska mesta) with the lines serving them |
+| GET | /suburban/:slug | One village: lines, stops, routes, departures |
 | GET | /timetable?day=workday\|saturday\|sunday | Compact city-line timetable: per line variant, ordered `[location_id, [minutes]]`; cached 10 min |
 
 ## Frontend State (Zustand)

@@ -172,7 +172,7 @@ const createLineSlice = (set, get) => ({
 
     fetchAllLinesLocations: async () => {
         try {
-            const response = await fetch(LINES_LOCATIONS);
+            const response = await fetch(`${LINES_LOCATIONS}?category=city`);
             if (!response.ok) throw new Error(response.status);
             const data = await response.json();
             const cityData = data.filter((e) => (e.lines?.category ?? 'city') === 'city');
@@ -185,7 +185,7 @@ const createLineSlice = (set, get) => ({
     fetchLines: async () => {
         set({ isLoading: true, error: null });
         try {
-            const response = await fetch(LINES_ROUTES);
+            const response = await fetch(`${LINES_ROUTES}?category=city`);
             if (!response.ok) throw new Error(response.status);
             const structured = await response.json();
 

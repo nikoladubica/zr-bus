@@ -1,12 +1,14 @@
 import { useCallback, useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import StopDetailView from '../StopDetailView';
-import { Eyebrow, Icon, LineBadge } from '../../UI';
+import VillageList from '../Suburban/VillageList';
+import { Eyebrow, Icon, LineBadge, SegmentedControl } from '../../UI';
 import { mapView } from '../../../utils/mapView';
 import useLanguage from '../../../hooks/useLanguage';
 import useLineSummaries from '../../../hooks/useLineSummaries';
 import useMediaQuery from '../../../hooks/useMediaQuery';
+import { useVillages } from '../../../hooks/useSuburban';
 import useStore from '../../../store/client/useStore';
 
 const INTERCITY = [
@@ -16,31 +18,17 @@ const INTERCITY = [
     { to: '/autobus/kikinda-zrenjanin', label: 'Kikinda → Zrenjanin' },
 ];
 
-const LinesList = () => {
+const CityTab = () => {
     const { t, name } = useLanguage();
     const isDesktop = useMediaQuery('(min-width: 1024px)');
     const summaries = useLineSummaries();
     const highlightLine = useStore((state) => state.mapView.highlightLine);
-    const selectedStopId = useStore((state) => state.selectedStopId);
-    const closeStop = useStore((state) => state.clearSelectedStop);
-
-    useEffect(() => {
-        mapView.set({ mode: 'network', selectedLine: null, selectedDirection: 'A', journey: null, walkTo: null });
-        return () => {
-            mapView.set({ highlightLine: null });
-            closeStop();
-        };
-    }, [closeStop]);
 
     const hoverLine = useCallback((number) => mapView.set({ highlightLine: number }), []);
 
-    if (selectedStopId != null) return <StopDetailView />;
-
     return (
-        <div className="px-[22px] pt-[22px] pb-7">
-            <Eyebrow>{t('lines.eyebrow')}</Eyebrow>
-            <h1 className="mt-2 mb-2.5 text-[26px]! leading-[1.1] font-extrabold tracking-[-0.03em] text-ink">{t('lines.title')}</h1>
-            <p className="m-0 text-[14.5px] leading-[1.55] text-ink-2">
+        <>
+            <p className="m-0 mt-4 text-[14.5px] leading-[1.55] text-ink-2">
                 {isDesktop ? t('lines.introDesktop') : t('lines.introMobile')}
             </p>
 
@@ -95,6 +83,57 @@ const LinesList = () => {
                     ))}
                 </ul>
             </section>
+        </>
+    );
+};
+
+const SuburbanTab = () => {
+    const { t } = useLanguage();
+    const { villages, status, retry } = useVillages();
+
+    return (
+        <>
+            <p className="m-0 mt-4 text-[14.5px] leading-[1.55] text-ink-2">{t('suburban.intro')}</p>
+            <VillageList villages={villages} status={status} onRetry={retry} />
+        </>
+    );
+};
+
+const LinesList = () => {
+    const { t } = useLanguage();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const kind = searchParams.get('vrsta') === 'prigradske' ? 'suburban' : 'city';
+    const selectedStopId = useStore((state) => state.selectedStopId);
+    const closeStop = useStore((state) => state.clearSelectedStop);
+
+    useEffect(() => {
+        mapView.set({ mode: 'network', selectedLine: null, selectedDirection: 'A', journey: null, walkTo: null });
+        return () => {
+            mapView.set({ highlightLine: null });
+            closeStop();
+        };
+    }, [closeStop]);
+
+    const setKind = (value) => {
+        mapView.set({ highlightLine: null });
+        setSearchParams(value === 'suburban' ? { vrsta: 'prigradske' } : {}, { replace: true });
+    };
+
+    if (selectedStopId != null) return <StopDetailView />;
+
+    return (
+        <div className="px-[22px] pt-[22px] pb-7">
+            <Eyebrow>{t('lines.eyebrow')}</Eyebrow>
+            <h1 className="mt-2 mb-3 text-[26px]! leading-[1.1] font-extrabold tracking-[-0.03em] text-ink">{t('lines.title')}</h1>
+            <SegmentedControl
+                value={kind}
+                onChange={setKind}
+                options={[
+                    { value: 'city', label: t('suburban.tabCity') },
+                    { value: 'suburban', label: t('suburban.tabSuburban') },
+                ]}
+            />
+            {kind === 'suburban' ? <SuburbanTab /> : <CityTab />}
         </div>
     );
 };

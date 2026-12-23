@@ -2,12 +2,14 @@ import { Injectable, Inject } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { Lines } from 'src/lines/lines.entity';
 import { LINES_REPOSITORY } from 'src/utils/constants';
+import { SuburbanService } from 'src/suburban/suburban.service';
 
 @Injectable()
 export class SitemapService {
     constructor(
         @Inject(LINES_REPOSITORY)
         private linesRepository: Repository<Lines>,
+        private suburbanService: SuburbanService,
     ) {}
 
     async buildXml(): Promise<string> {
@@ -23,6 +25,7 @@ export class SitemapService {
             `${siteUrl}/vodic`,
             `${siteUrl}/o-nama`,
             `${siteUrl}/red-voznje`,
+            `${siteUrl}/prigradski`,
             `${siteUrl}/autobus/novi-sad-zrenjanin`,
             `${siteUrl}/autobus/zrenjanin-novi-sad`,
             `${siteUrl}/autobus/beograd-zrenjanin`,
@@ -43,7 +46,16 @@ export class SitemapService {
             (line) => `${siteUrl}/red-voznje/${line.id}`,
         );
 
-        const allUrls = [...staticUrls, ...numberUrls, ...lineUrls];
+        const villageUrls = (await this.suburbanService.listVillages()).map(
+            (village) => `${siteUrl}/prigradski/${village.slug}`,
+        );
+
+        const allUrls = [
+            ...staticUrls,
+            ...numberUrls,
+            ...lineUrls,
+            ...villageUrls,
+        ];
 
         const urlEntries = allUrls
             .map(

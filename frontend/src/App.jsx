@@ -10,6 +10,8 @@ import Guide from './components/Pages/Guide';
 import About from './components/Pages/About';
 import Timetable from './components/Pages/Timetable';
 import InterCityRoute from './components/Pages/InterCityRoute';
+import Suburban from './components/Pages/Suburban';
+import Village from './components/Pages/Village';
 import Login from './components/Pages/Login';
 import PageFrame from './components/Elements/Page/PageFrame';
 import AdminRoute from './components/Elements/AdminRoute';
@@ -38,6 +40,8 @@ const App = () => {
                 <Route path="autobus/zrenjanin-novi-sad" element={<InterCityRoute key="zrenjanin-novi-sad" corridor="zrenjanin-novi-sad" />} />
                 <Route path="autobus/beograd-zrenjanin" element={<InterCityRoute key="beograd-zrenjanin" corridor="beograd-zrenjanin" />} />
                 <Route path="autobus/kikinda-zrenjanin" element={<InterCityRoute key="kikinda-zrenjanin" corridor="kikinda-zrenjanin" />} />
+                <Route path="prigradski" element={<Suburban />} />
+                <Route path="prigradski/:mesto" element={<Village />} />
             </Route>
             <Route path="prijava" element={<Login />} />
             <Route
