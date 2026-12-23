@@ -107,9 +107,9 @@ MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps sty
 
 Before building or deploying, copy each package's `.env.example` to `.env` and fill in real values. **Never commit `.env` files.**
 
-**`backend/.env`** — `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.ddns.net`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator — `POST /lines-routes/generate`).
+**`backend/.env`** — `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.nikolacucukovic.com`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator — `POST /lines-routes/generate`).
 
-**`frontend/.env`** — `VITE_API_URL` (backend origin including the `/api` prefix, e.g. `https://zrbus.ddns.net/api`). Set at Vite build time; drives the API base URL, the PWA service-worker cache pattern and the SSG data fetches. `VITE_SITE_URL` sets canonical and sitemap URLs.
+**`frontend/.env`** — `VITE_API_URL` (backend origin including the `/api` prefix, e.g. `https://zrbus.nikolacucukovic.com/api`). Set at Vite build time; drives the API base URL, the PWA service-worker cache pattern and the SSG data fetches. `VITE_SITE_URL` sets canonical and sitemap URLs.
 
 ## Coding Conventions
 
