@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import useStore from '../store/client/useStore';
+import { stationIdsOf } from '../utils/stations';
 
 export const HUB_MIN_LINES = 4;
 
@@ -48,6 +49,8 @@ const useMapNetwork = () => {
 
     const stopsById = useMemo(() => new Map(stops.map((stop) => [stop.id, stop])), [stops]);
 
+    const stationIds = useCallback((stopId) => stationIdsOf(stops, stopsById, stopId), [stops, stopsById]);
+
     const stopsGeoJson = useMemo(() => ({
         type: 'FeatureCollection',
         features: stops.map((stop) => ({
@@ -57,7 +60,7 @@ const useMapNetwork = () => {
         })),
     }), [stops]);
 
-    return { routes, colors, stops, stopsById, stopsGeoJson };
+    return { routes, colors, stops, stopsById, stationIds, stopsGeoJson };
 };
 
 export default useMapNetwork;

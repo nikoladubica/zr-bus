@@ -8,7 +8,7 @@ import useStore from '../store/client/useStore';
 const useTransit = (day) => {
     const { timetable, status, retry } = useTimetable(day);
     const allLinesLocations = useStore((state) => state.allLinesLocations);
-    const { stops, stopsById, colors } = useMapNetwork();
+    const { stops, stopsById, stationIds, colors } = useMapNetwork();
 
     const lineInfo = useMemo(() => {
         const map = new Map();
@@ -80,6 +80,14 @@ const useTransit = (day) => {
         [services, directions],
     );
 
+    const stationDeparturesAt = useCallback(
+        (locationId, nowMin) =>
+            stationIds(locationId)
+                .flatMap((id) => departuresAt(id, nowMin))
+                .sort((a, b) => a.mins - b.mins),
+        [stationIds, departuresAt],
+    );
+
     return {
         timetable,
         status,
@@ -90,6 +98,8 @@ const useTransit = (day) => {
         colors,
         hasDepartures,
         departuresAt,
+        stationIds,
+        stationDeparturesAt,
         directions,
     };
 };

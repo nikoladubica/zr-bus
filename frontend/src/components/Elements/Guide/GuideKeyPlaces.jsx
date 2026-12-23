@@ -2,13 +2,13 @@ import { Icon, LineBadge } from '../../UI';
 import WhenLabel from '../Blizu/WhenLabel';
 import useLanguage from '../../../hooks/useLanguage';
 
-const GuideKeyPlaces = ({ places, colors, departuresAt, nowMin, onPick }) => {
+const GuideKeyPlaces = ({ places, colors, stationDeparturesAt, nowMin, onPick }) => {
     const { t, name, lang } = useLanguage();
 
     return (
         <ul className="m-0 list-none p-0">
             {places.map((place) => {
-                const next = departuresAt(place.stopId, nowMin)[0];
+                const next = stationDeparturesAt(place.stopId, nowMin)[0];
                 return (
                     <li key={place.id}>
                         <button
