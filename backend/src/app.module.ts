@@ -14,6 +14,7 @@ import { AuthModule } from './auth/auth.module';
 import { SurveyModule } from './survey/survey.module';
 import { SitemapModule } from './sitemap/sitemap.module';
 import { TimetableModule } from './timetable/timetable.module';
+import { OsmModule } from './osm/osm.module';
 
 @Module({
     imports: [
@@ -31,6 +32,7 @@ import { TimetableModule } from './timetable/timetable.module';
         SurveyModule,
         SitemapModule,
         TimetableModule,
+        OsmModule,
     ],
     controllers: [AppController],
     providers: [AppService],

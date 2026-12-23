@@ -10,8 +10,9 @@ import { LinesRoutes } from './lines-routes.entity';
 import { LINES_ROUTES_REPOSITORY } from 'src/utils/constants';
 
 // OpenRouteService directions endpoint — returns a GeoJSON LineString snapped to roads.
+// api.openrouteservice.org was retired in Nov 2026 (HTTP 410); same API key works here.
 const ORS_URL =
-    'https://api.openrouteservice.org/v2/directions/driving-car/geojson';
+    'https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson';
 
 // https://openrouteservice.org/dev/#/api-docs/v2/directions/{profile}/geojson/post
 
