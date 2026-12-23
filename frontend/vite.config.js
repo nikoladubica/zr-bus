@@ -63,6 +63,14 @@ export default defineConfig({
   ],
   build: {
     ssrManifest: true,
+    rollupOptions: {
+      output: {
+        // MapLibre starts its worker as a module worker, which browsers reject unless it is served
+        // with a JavaScript MIME type; many servers send .mjs as application/octet-stream.
+        assetFileNames: ({ names }) =>
+          names?.[0]?.endsWith('.mjs') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
+      },
+    },
   },
   ssr: {
     noExternal: ['react-helmet-async'],
