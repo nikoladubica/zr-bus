@@ -27,6 +27,35 @@ const pickIndex = (points, target, from, fraction) => {
     return best;
 };
 
+const SEGMENT_WINDOW_M = 200;
+
+// Closest point to `target` on the route within SEGMENT_WINDOW_M (along the route) of vertex k.
+// Segment s runs from points[s] to points[s + 1].
+const projectNear = (points, target, k) => {
+    let from = k;
+    for (let run = 0; from > 0 && run < SEGMENT_WINDOW_M; from -= 1) run += meters(points[from - 1], points[from]);
+    let to = k;
+    for (let run = 0; to < points.length - 1 && run < SEGMENT_WINDOW_M; to += 1) run += meters(points[to], points[to + 1]);
+    const kx = Math.cos((target[1] * Math.PI) / 180);
+    let best = null;
+    for (let s = from; s < to; s += 1) {
+        const [ax, ay] = points[s];
+        const [bx, by] = points[s + 1];
+        const vx = (bx - ax) * kx;
+        const vy = by - ay;
+        const l2 = vx * vx + vy * vy;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((target[0] - ax) * kx * vx + (target[1] - ay) * vy) / l2)) : 0;
+        const point = [ax + (bx - ax) * t, ay + (by - ay) * t];
+        const distance = meters(point, target);
+        if (!best || distance < best.distance) best = { s, t, point, distance };
+    }
+    return best;
+};
+
+const dedupe = (path) => path.filter((point, index) => !index || point[0] !== path[index - 1][0] || point[1] !== path[index - 1][1]);
+
+// The leg starts and ends on the road next to its stops, not at the stop points, so the line never
+// runs from a stop back to the nearest route vertex (often an intersection) and on again.
 export const slicePath = ({ route, sequence, i, j }) => {
     const stops = sequence?.slice(i, j + 1).filter((stop) => stop?.lat != null && stop?.lng != null).map((stop) => [Number(stop.lng), Number(stop.lat)]) ?? [];
     const points = route?.coordinates;
@@ -38,7 +67,14 @@ export const slicePath = ({ route, sequence, i, j }) => {
     const b = pickIndex(points, stops[stops.length - 1], a + 1, j / last);
     if (b < 0) return stops;
 
-    const slice = [stops[0], ...points.slice(a, b + 1), stops[stops.length - 1]];
+    let slice = [stops[0], ...points.slice(a, b + 1), stops[stops.length - 1]];
+    if (points.length > 1) {
+        const start = projectNear(points, stops[0], a);
+        const end = projectNear(points, stops[stops.length - 1], b);
+        if (start && end && (start.s < end.s || (start.s === end.s && start.t < end.t))) {
+            slice = dedupe([start.point, ...points.slice(start.s + 1, end.s + 1), end.point]);
+        }
+    }
     return pathLength(slice) > pathLength(stops) * DETOUR_LIMIT ? stops : slice;
 };
 
