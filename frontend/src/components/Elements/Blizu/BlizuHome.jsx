@@ -47,7 +47,8 @@ const BlizuHome = () => {
     const nowMin = minuteOfDay(now);
     const day = dayTypeOf(now);
     const transit = useTransit(day);
-    const { stops, stopsById, colors, ready, status, timetable, retry, hasDepartures, departuresAt } = transit;
+    const { stops, stopsById, colors, ready, status, timetable, retry, hasDepartures, departuresAt, stationDeparturesAt, stationIds } =
+        transit;
 
     const currentLocation = useStore((state) => state.currentLocation);
     const geoError = useStore((state) => state.geoError);
@@ -94,10 +95,12 @@ const BlizuHome = () => {
 
     const nameOf = useCallback((id) => name(stopsById.get(id)?.location), [name, stopsById]);
 
-    const departures = useMemo(
-        () => (ready && stopId != null ? departuresAt(stopId, nowMin) : []),
-        [ready, stopId, departuresAt, nowMin],
-    );
+    // The fallback is a whole station (Centar), whose platforms are served by different lines.
+    const isFallback = stopId != null && stopId === fallbackId;
+    const departures = useMemo(() => {
+        if (!ready || stopId == null) return [];
+        return isFallback ? stationDeparturesAt(stopId, nowMin) : departuresAt(stopId, nowMin);
+    }, [ready, stopId, isFallback, departuresAt, stationDeparturesAt, nowMin]);
     const groups = useMemo(() => groupDepartures(departures), [departures]);
     const soonGroups = useMemo(
         () => groups.filter((group) => group.times[0].until <= BOARD_WINDOW_MIN),
@@ -152,7 +155,9 @@ const BlizuHome = () => {
     const timetableEmpty = ready && timetable?.departures === 0;
     const noMoreToday = ready && !timetableEmpty && stop != null && departures.length === 0;
     const tomorrow = useTimetable(noMoreToday ? nextDayTypeOf(now) : null);
-    const firstTomorrow = noMoreToday ? firstDepartureOf(tomorrow.timetable, stopId) : null;
+    const firstTomorrow = noMoreToday
+        ? firstDepartureOf(tomorrow.timetable, isFallback ? stationIds(stopId) : stopId)
+        : null;
 
     const isWeekend = day !== 'workday';
 

@@ -34,11 +34,12 @@ export const groupDepartures = (departures) => {
     return [...groups.values()];
 };
 
-export const firstDepartureOf = (timetable, locationId) => {
+export const firstDepartureOf = (timetable, locationIds) => {
+    const ids = new Set([].concat(locationIds));
     let first = null;
     Object.values(timetable?.lines ?? {}).forEach((entries) => {
         entries.forEach(([id, times]) => {
-            if (id === locationId && times.length && (first === null || times[0] < first)) first = times[0];
+            if (ids.has(id) && times.length && (first === null || times[0] < first)) first = times[0];
         });
     });
     return first;

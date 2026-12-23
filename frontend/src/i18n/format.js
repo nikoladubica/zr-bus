@@ -1,12 +1,15 @@
-const KEEP = new Set(['TC', 'MZ', 'NIS', 'ZR', 'ТЦ', 'МЗ', 'НИС', 'ЗР']);
+const KEEP = new Set(['TC', 'MZ', 'NIS', 'ZR', 'BEK', 'ТЦ', 'МЗ', 'НИС', 'ЗР', 'БЕК']);
 
 const cap = (word) =>
     word
         .toLocaleLowerCase('sr')
         .replace(/(^|[-–.(,/])(\p{L})/gu, (_, a, b) => a + b.toLocaleUpperCase('sr'));
 
+// Only all-caps names (older data) are re-cased; names already written in normal case,
+// such as those imported from OSM ("Ečka II", "BEK", "Temišvarsko groblje"), are kept as is.
 export const titleCase = (raw) => {
     if (!raw) return '';
+    if (/\p{Ll}/u.test(raw)) return raw;
     return raw
         .split(/(\s+)/)
         .map((w) => {

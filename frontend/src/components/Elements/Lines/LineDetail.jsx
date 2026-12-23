@@ -27,7 +27,7 @@ const LineDetail = ({ number }) => {
     const now = useNow();
     const nowMin = minuteOfDay(now);
     const detail = useLineDetail(number, 'workday');
-    const { routes, colors, stops, stopsById } = useMapNetwork();
+    const { routes, colors, stops, stopsById, stationIds } = useMapNetwork();
     const { timetable: todayTimetable } = useTimetable(dayTypeOf(now));
 
     const selectedStopId = useStore((state) => state.selectedStopId);
@@ -102,7 +102,8 @@ const LineDetail = ({ number }) => {
     const facts = useMemo(() => {
         if (!variant?.series) return null;
         const first = variant.series[0]?.[1] ?? [];
-        const centar = variant.series.find(([id, times]) => id === FALLBACK_STOP_ID && times.length > 0);
+        const centarIds = stationIds(FALLBACK_STOP_ID);
+        const centar = variant.series.find(([id, times]) => centarIds.includes(id) && times.length > 0);
         const reference = centar ?? variant.series.find(([, times]) => times.length > 0) ?? variant.series[0];
         return {
             first: first[0] ?? null,
@@ -110,7 +111,7 @@ const LineDetail = ({ number }) => {
             gap: reference ? averageGap(reference[1]) : null,
             referenceId: reference?.[0] ?? null,
         };
-    }, [variant]);
+    }, [variant, stationIds]);
 
     const handleSelect = useCallback(
         (id) => {

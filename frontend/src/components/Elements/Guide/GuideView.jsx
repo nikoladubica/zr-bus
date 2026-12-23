@@ -36,7 +36,7 @@ const GuideView = () => {
     const now = useNow();
     const nowMin = belgradeMinuteOfDay(now);
     const day = belgradeDayType(now);
-    const { stops, colors, departuresAt } = useTransit(day);
+    const { stops, colors, stationDeparturesAt } = useTransit(day);
     const keyPlaces = useKeyPlaces();
     const planner = useStore((state) => state.getPlanner(day));
     const selectedStopId = useStore((state) => state.selectedStopId);
@@ -150,7 +150,7 @@ const GuideView = () => {
                 <GuideKeyPlaces
                     places={keyPlaces}
                     colors={colors}
-                    departuresAt={departuresAt}
+                    stationDeparturesAt={stationDeparturesAt}
                     nowMin={nowMin}
                     onPick={pickStop}
                 />
