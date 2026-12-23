@@ -26,12 +26,13 @@ const RIDE_MEMO_RESET_MIN = 60;
  * All times are minutes since local midnight of the timetable's day. Plans run on that single day's
  * timetable and never wrap past midnight into the next day.
  *
- * createPlanner({ timetable, stops: [{ id, lat, lng }], lines: [{ id, number, color }] })
+ * createPlanner({ timetable, stops: [{ id, lat, lng }], lines: [{ id, number, color }], walker? })
+ *   walker (utils/walkGraph) makes access, transfer and walk-only distances follow streets; without it they are estimated.
  *   plan(from, to, { at, mode: 'depart'|'arrive', now }) -> Option[]
  *   later(option, n = 2) -> Option[]
  *   nearbyDepartures(place, { at, limit }) -> [{ locationId, lineId, number, color, mins, walkMin, m, leave }]
  */
-export const createPlanner = ({ timetable, stops, lines }) => {
+export const createPlanner = ({ timetable, stops, lines, walker = null }) => {
     const stopsById = new Map();
     (stops ?? []).forEach((stop) => {
         const lat = Number(stop.lat);
@@ -62,9 +63,9 @@ export const createPlanner = ({ timetable, stops, lines }) => {
 
     const hasService = [...rows.values()].some((seq) => seq.some(([, times]) => times.length > 0));
     const servedIds = new Set(stopPos.keys());
-    const transfers = buildTransferTable(stopList.filter((stop) => servedIds.has(stop.id)));
+    const transfers = buildTransferTable(stopList.filter((stop) => servedIds.has(stop.id)), walker);
     const ride = createRide(rows, stopsById);
-    const engine = createSearch({ rows, numbers, colors, stopPos, transfers, ride, stopsById });
+    const engine = createSearch({ rows, numbers, colors, stopPos, transfers, ride, stopsById, walker });
     let lastAt = null;
 
     const resetMemo = (at) => {
@@ -76,8 +77,8 @@ export const createPlanner = ({ timetable, stops, lines }) => {
         if (!hasService || !from || !to || placeKey(from) === placeKey(to)) return [];
         const mode = options.mode === 'arrive' ? 'arrive' : 'depart';
         const now = options.now ?? (mode === 'arrive' ? belgradeMinuteOfDay() : options.at ?? belgradeMinuteOfDay());
-        const origin = accessFor(from, stopList, servedIds, stopsById);
-        const destination = accessFor(to, stopList, servedIds, stopsById);
+        const origin = accessFor(from, stopList, servedIds, stopsById, walker);
+        const destination = accessFor(to, stopList, servedIds, stopsById, walker);
 
         if (mode === 'arrive') {
             const target = options.at;
@@ -120,7 +121,7 @@ export const createPlanner = ({ timetable, stops, lines }) => {
     };
 
     const nearbyDepartures = (place, { at = belgradeMinuteOfDay(), limit = 10 } = {}) => {
-        const reachable = accessFor(place, stopList, servedIds, stopsById);
+        const reachable = accessFor(place, stopList, servedIds, stopsById, walker);
         const list = [];
         reachable.forEach((spot, locationId) => {
             (stopPos.get(locationId) ?? []).forEach(([lineId, index]) => {

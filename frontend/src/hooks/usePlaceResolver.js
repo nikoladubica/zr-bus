@@ -1,15 +1,22 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import useLanguage from './useLanguage';
 import useMapNetwork from './useMapNetwork';
+import { addressLabel, getAddressState, loadAddresses, resolveAddress, subscribeAddresses } from '../utils/addresses';
 import { placeIcon, placeLabelKey, placeTargetParam } from '../utils/places';
 import { parsePlaceParam, pointParam } from '../utils/plannerUrl';
 import useStore from '../store/client/useStore';
 
 const hasCoords = (point) => point?.lat != null && point?.lng != null && Number.isFinite(Number(point.lat)) && Number.isFinite(Number(point.lng));
 
-const usePlaceResolver = () => {
-    const { t, name } = useLanguage();
+const usePlaceResolver = (params = []) => {
+    const { t, name, lang } = useLanguage();
+    const addresses = useSyncExternalStore(subscribeAddresses, getAddressState, getAddressState);
+    const needsAddresses = params.some((param) => typeof param === 'string' && param.startsWith('addr:'));
+
+    useEffect(() => {
+        if (needsAddresses && !addresses.index && !addresses.failed) loadAddresses().catch(() => {});
+    }, [needsAddresses, addresses]);
     const { stopsById } = useMapNetwork();
     const places = useStore((state) => state.places);
     const currentLocation = useStore((state) => state.currentLocation);
@@ -59,6 +66,15 @@ const usePlaceResolver = () => {
             };
         }
         if (parsed.type === 'stop') return resolveStop(parsed.locationId);
+        if (parsed.type === 'addr') {
+            const param = parsed.num ? `addr:${parsed.streetId}-${parsed.num}` : `addr:${parsed.streetId}`;
+            if (!addresses.index && !addresses.failed) {
+                return { param, kind: 'point', lat: null, lng: null, label: t('planner.addressLoading'), icon: 'pin', pending: true };
+            }
+            const hit = resolveAddress(addresses.index, parsed.streetId, parsed.num);
+            if (!hit) return { param, kind: 'point', lat: null, lng: null, label: t('planner.addressMissing'), icon: 'pin', missing: true };
+            return { ...resolvePoint(hit.lat, hit.lng, addressLabel(hit, lang), 'pin'), param };
+        }
         if (parsed.type === 'place') {
             const place = places.find((item) => item.id === parsed.id);
             if (!place) return null;
@@ -71,7 +87,7 @@ const usePlaceResolver = () => {
         }
         const saved = places.find((item) => placeTargetParam(item) === pointParam(parsed.lat, parsed.lng));
         return resolvePoint(parsed.lat, parsed.lng, saved ? savedLabel(saved) : t('planner.pointOnMap'), saved ? placeIcon(saved) : 'pin');
-    }, [currentLocation, places, resolvePoint, resolveStop, savedLabel, t]);
+    }, [addresses, currentLocation, lang, places, resolvePoint, resolveStop, savedLabel, t]);
 };
 
 export default usePlaceResolver;

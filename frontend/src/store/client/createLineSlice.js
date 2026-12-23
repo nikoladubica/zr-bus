@@ -1,6 +1,7 @@
 import { LINES_ROUTES, LINES_LOCATIONS, TIMETABLE } from '../../utils/api';
 import { position } from '../../utils/enums';
 import { createPlanner } from '../../utils/planner';
+import { loadWalkGraph as fetchWalkGraph } from '../../utils/walkGraph';
 
 const safeLocalStorage = typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
@@ -25,7 +26,7 @@ export const DEFAULT_MAP_VIEW = {
 };
 
 const timetableRequests = new Map();
-let plannerCache = { timetable: null, locations: null, planner: null };
+let plannerCache = { timetable: null, locations: null, walker: null, planner: null };
 
 const createLineSlice = (set, get) => ({
     data: [],
@@ -55,6 +56,8 @@ const createLineSlice = (set, get) => ({
     timetableStatus: {},
     allLinesLocations: [],
     favourites: loadFavourites(),
+    walkGraph: null,
+    walkGraphStatus: 'idle',
 
     setCurrentLocation: (lat, lng) => set({ currentLocation: { lat, lng }, geoError: null }),
 
@@ -90,11 +93,22 @@ const createLineSlice = (set, get) => ({
         return request;
     },
 
+    // The planner works without it (estimated walks) if the file fails to load.
+    loadWalkGraph: () => {
+        if (get().walkGraphStatus !== 'idle') return;
+        set({ walkGraphStatus: 'loading' });
+        fetchWalkGraph()
+            .then((walkGraph) => set({ walkGraph, walkGraphStatus: 'ready' }))
+            .catch(() => set({ walkGraphStatus: 'error' }));
+    },
+
     getPlanner: (day) => {
-        const { timetables, allLinesLocations } = get();
+        const { timetables, allLinesLocations, walkGraph } = get();
         const timetable = timetables[day];
         if (!timetable || !allLinesLocations.length) return null;
-        if (plannerCache.timetable === timetable && plannerCache.locations === allLinesLocations) return plannerCache.planner;
+        if (plannerCache.timetable === timetable && plannerCache.locations === allLinesLocations && plannerCache.walker === walkGraph) {
+            return plannerCache.planner;
+        }
 
         const stops = new Map();
         const lines = new Map();
@@ -108,8 +122,8 @@ const createLineSlice = (set, get) => ({
                 lines.set(line.id, { id: line.id, number: line.number, color: line.hex_color });
             }
         });
-        const planner = createPlanner({ timetable, stops: [...stops.values()], lines: [...lines.values()] });
-        plannerCache = { timetable, locations: allLinesLocations, planner };
+        const planner = createPlanner({ timetable, stops: [...stops.values()], lines: [...lines.values()], walker: walkGraph });
+        plannerCache = { timetable, locations: allLinesLocations, walker: walkGraph, planner };
         return planner;
     },
 

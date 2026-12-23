@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Icon, LineBadge } from '../../UI';
+import { addressLabel, addressParam, looksLikeAddress, searchAddresses } from '../../../utils/addresses';
 import { normalizeForSearch } from '../../../utils/helpers';
+import useAddressIndex from '../../../hooks/useAddressIndex';
 import useKeyPlaces from '../../../hooks/useKeyPlaces';
 import useLanguage from '../../../hooks/useLanguage';
 import useLineSummaries from '../../../hooks/useLineSummaries';
@@ -12,13 +14,15 @@ import useStore from '../../../store/client/useStore';
 const MAX_PER_GROUP = 5;
 
 const TopBarSearch = ({ inputRef }) => {
-    const { t, name } = useLanguage();
+    const { t, name, lang } = useLanguage();
     const navigate = useNavigate();
     const { stops, colors } = useMapNetwork();
     const summaries = useLineSummaries();
     const places = useKeyPlaces();
     const openStopPopup = useStore((state) => state.openStopPopup);
+    const currentLocation = useStore((state) => state.currentLocation);
     const [query, setQuery] = useState('');
+    const addresses = useAddressIndex(query.trim().length >= 2);
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
     const wrapRef = useRef(null);
@@ -44,8 +48,16 @@ const TopBarSearch = ({ inputRef }) => {
                     normalizeForSearch(place.label.lat).includes(q) || normalizeForSearch(place.label.en).includes(q),
             )
             .map((place) => ({ type: 'place', key: `place-${place.id}`, place }));
-        return [...lineItems, ...placeItems, ...stopItems];
-    }, [query, stops, summaries, places]);
+        const addressItems = searchAddresses(addresses, query, { limit: MAX_PER_GROUP }).map((hit) => ({
+            type: 'address',
+            key: `addr-${addressParam(hit)}`,
+            param: addressParam(hit),
+            label: `${hit.approx ? '≈ ' : ''}${addressLabel(hit, lang)}`,
+        }));
+        return looksLikeAddress(query) || !stopItems.length
+            ? [...lineItems, ...placeItems, ...addressItems, ...stopItems]
+            : [...lineItems, ...placeItems, ...stopItems, ...addressItems];
+    }, [query, stops, summaries, places, addresses, lang]);
 
     useEffect(() => {
         const onPointerDown = (event) => {
@@ -57,7 +69,11 @@ const TopBarSearch = ({ inputRef }) => {
 
     const pick = (item) => {
         if (item.type === 'line') navigate(`/linije/${item.line.number}`);
-        else openStopPopup(item.type === 'place' ? item.place.stop.id : item.stop.id);
+        else if (item.type === 'address') {
+            const to = encodeURIComponent(item.param);
+            if (currentLocation?.lat != null) navigate(`/planer?from=me&to=${to}`);
+            else navigate(`/planer?to=${to}`, { state: { focusField: 'from' } });
+        } else openStopPopup(item.type === 'place' ? item.place.stop.id : item.stop.id);
         setOpen(false);
         setQuery('');
         inputRef.current?.blur();
@@ -142,6 +158,13 @@ const TopBarSearch = ({ inputRef }) => {
                                         <Icon name={item.place.icon} size={20} className="text-accent" />
                                         <span className="min-w-0 flex-1 truncate text-sm font-bold">{item.place.title}</span>
                                         <span className="text-xs font-bold text-ink-3">{t('search.places')}</span>
+                                    </>
+                                )}
+                                {item.type === 'address' && (
+                                    <>
+                                        <Icon name="pin" size={20} className="text-accent" />
+                                        <span className="min-w-0 flex-1 truncate text-sm font-bold">{item.label}</span>
+                                        <span className="text-xs font-bold text-ink-3">{t('search.addresses')}</span>
                                     </>
                                 )}
                                 {item.type === 'stop' && (

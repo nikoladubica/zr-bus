@@ -1,14 +1,19 @@
 import { useMemo } from 'react';
 
 import { Icon, LineBadge } from '../../UI';
+import useAddressIndex from '../../../hooks/useAddressIndex';
 import useKeyPlaces from '../../../hooks/useKeyPlaces';
 import useLanguage from '../../../hooks/useLanguage';
 import useMapNetwork from '../../../hooks/useMapNetwork';
+import { addressLabel, addressParam, looksLikeAddress, searchAddresses } from '../../../utils/addresses';
 import { normalizeForSearch } from '../../../utils/helpers';
 import { placeIcon, placeLabelKey } from '../../../utils/places';
+import { ACCESS_RADIUS_M, walkDistances, walkMinutes } from '../../../utils/walking';
 import useStore from '../../../store/client/useStore';
 
 const MAX_STOPS = 8;
+const MAX_ADDRESSES = 5;
+const NEAREST_RADIUS_M = ACCESS_RADIUS_M * 1.5;
 const ME_TERMS = ['moja lokacija', 'моја локација', 'my location', 'current location', 'trenutna lokacija'];
 
 const Row = ({ icon, me = false, title, sub, onPick, onDepartures, departuresLabel }) => (
@@ -46,7 +51,13 @@ const PlaceSuggestions = ({ field, query, onPick, onDepartures }) => {
     const { t, name, lang } = useLanguage();
     const { stops, colors } = useMapNetwork();
     const places = useStore((state) => state.places);
+    const walkGraph = useStore((state) => state.walkGraph);
     const keyPlaces = useKeyPlaces();
+    const addresses = useAddressIndex(query.trim().length >= 2);
+    const stopTargets = useMemo(
+        () => stops.map((stop) => ({ id: stop.id, lat: stop.location.lat, lng: stop.location.lng, location: stop.location })),
+        [stops],
+    );
 
     const q = normalizeForSearch(query.trim());
     const match = (...texts) => !q || texts.some((text) => normalizeForSearch(text).includes(q));
@@ -83,6 +94,25 @@ const PlaceSuggestions = ({ field, query, onPick, onDepartures }) => {
             });
         if (key.length) out.push({ key: 'key', title: t('planner.sectionKey'), rows: key });
 
+        const addressRows = q
+            ? searchAddresses(addresses, query, { limit: MAX_ADDRESSES }).map((hit) => {
+                let nearest = null;
+                walkDistances(walkGraph, hit, stopTargets, NEAREST_RADIUS_M).forEach((m, id) => {
+                    if (!nearest || m < nearest.m) nearest = { id, m };
+                });
+                const stop = nearest && stopTargets.find((item) => item.id === nearest.id);
+                return {
+                    key: `addr-${addressParam(hit)}`,
+                    param: addressParam(hit),
+                    icon: 'pin',
+                    title: `${hit.approx ? '≈ ' : ''}${addressLabel(hit, lang)}`,
+                    sub: stop ? t('planner.addressNearest', { name: name(stop.location), n: walkMinutes(nearest.m) }) : t('planner.addressNoStop'),
+                    score: hit.score,
+                };
+            })
+            : [];
+        const addressSection = addressRows.length ? { key: 'addresses', title: t('planner.sectionAddresses'), rows: addressRows } : null;
+
         if (q) {
             const found = stops
                 .filter((stop) => !used.has(stop.id) && match(stop.location.lat_name, stop.location.cyr_name))
@@ -101,12 +131,16 @@ const PlaceSuggestions = ({ field, query, onPick, onDepartures }) => {
                         </span>
                     ),
                 }));
+            const stopStartsWithQuery = found.some((row) => normalizeForSearch(row.title).startsWith(q));
+            const addressFirst = addressSection && (looksLikeAddress(query) || !found.length || (addressRows[0].score <= 1 && !stopStartsWithQuery));
+            if (addressFirst) out.push(addressSection);
             if (found.length) out.push({ key: 'stops', title: t('planner.sectionStops'), rows: found });
+            if (addressSection && !addressFirst) out.push(addressSection);
         }
         return out;
         // match closes over q only
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [field, q, places, stops, keyPlaces, colors, lang, t, name]);
+    }, [field, q, query, places, stops, stopTargets, keyPlaces, colors, lang, t, name, addresses, walkGraph]);
 
     if (!sections.length) {
         return <p className="mt-6 text-center text-sm font-semibold text-ink-3">{t('planner.noResults', { q: query })}</p>;

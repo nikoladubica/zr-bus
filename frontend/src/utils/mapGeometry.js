@@ -55,6 +55,11 @@ export const normalizeBbox = (bbox) => {
     return flat.length === 4 && flat.every((n) => Number.isFinite(Number(n))) ? flat.map(Number) : null;
 };
 
+export const walkLegPath = (leg) =>
+    leg.path?.length > 1
+        ? leg.path
+        : [[Number(leg.from.lng), Number(leg.from.lat)], [Number(leg.to.lng), Number(leg.to.lat)]];
+
 export const journeyPoints = (journey) => {
     if (!journey) return [];
     const points = [];
@@ -62,7 +67,7 @@ export const journeyPoints = (journey) => {
     if (journey.destination) points.push([Number(journey.destination.lng), Number(journey.destination.lat)]);
     journey.legs?.forEach((leg) => {
         if (leg.type === 'walk') {
-            points.push([Number(leg.from.lng), Number(leg.from.lat)], [Number(leg.to.lng), Number(leg.to.lat)]);
+            points.push(...walkLegPath(leg));
         } else {
             points.push(...slicePath(leg));
         }

@@ -19,14 +19,24 @@ import { mapView } from '../../../utils/mapView';
 import { belgradeDayType, belgradeMinuteOfDay } from '../../../utils/planner';
 import { clockToMinutes, minutesToClock } from '../../../utils/plannerUrl';
 import { buildJourney } from '../../../utils/tripJourney';
-import { ACCESS_RADIUS_M, walkMeters } from '../../../utils/walking';
+import { ACCESS_RADIUS_M, walkDistances } from '../../../utils/walking';
 import useStore from '../../../store/client/useStore';
 
-const hasStopNear = (place, stops) =>
-    place.kind === 'stop' || stops.some((stop) => walkMeters(place, stop.location) <= ACCESS_RADIUS_M);
+const HINT_RADIUS_M = 5000;
+
+// Nearest stop on foot (along streets when the walking graph is loaded), for the no-access check and its hint.
+const nearestStop = (place, stops, walker) => {
+    if (place.kind === 'stop') return { id: place.locationId, m: 0 };
+    const targets = stops.map((stop) => ({ id: stop.id, lat: stop.location.lat, lng: stop.location.lng }));
+    let best = null;
+    walkDistances(walker, place, targets, HINT_RADIUS_M).forEach((m, id) => {
+        if (!best || m < best.m) best = { id, m };
+    });
+    return best;
+};
 
 const PlannerView = () => {
-    const { t, name } = useLanguage();
+    const { t, name, fmtDistance } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
     const [params, setParams] = useSearchParams();
@@ -34,7 +44,6 @@ const PlannerView = () => {
     const now = useNow();
     const nowMin = belgradeMinuteOfDay(now);
     const day = belgradeDayType(now);
-    const resolve = usePlaceResolver();
     const { stops, stopsById, routes } = useMapNetwork();
 
     const currentLocation = useStore((state) => state.currentLocation);
@@ -43,9 +52,11 @@ const PlannerView = () => {
     const snapSheetTo = useStore((state) => state.snapSheetTo);
     const fetchStopDepartures = useStore((state) => state.fetchStopDepartures);
     const timetable = useStore((state) => state.timetables[day]) ?? null;
+    const walkGraph = useStore((state) => state.walkGraph);
 
     const fromParam = params.get('from') ?? 'me';
     const toParam = params.get('to');
+    const resolve = usePlaceResolver([fromParam, toParam]);
     const at = clockToMinutes(params.get('at'));
     const mode = params.get('mode') === 'arr' ? 'arrive' : 'depart';
     const planAt = mode === 'arrive' ? (at ?? Math.ceil((nowMin + 40) / 30) * 30) : at;
@@ -111,14 +122,18 @@ const PlannerView = () => {
     }, [current.pick, options]);
     const option = options[sel] ?? null;
 
-    const blocked = useMemo(() => {
-        if (!from || !to || samePlace) return null;
-        if (from.pending || to.pending) return 'location';
-        if (!stops.length) return null;
-        if (!hasStopNear(from, stops)) return 'noAccessFrom';
-        if (!hasStopNear(to, stops)) return 'noAccessTo';
-        return null;
-    }, [from, to, samePlace, stops]);
+    const { blocked, nearest } = useMemo(() => {
+        if (!from || !to || samePlace) return { blocked: null };
+        if (from.missing || to.missing) return { blocked: 'addressMissing' };
+        if ((from.pending && from.kind === 'me') || (to.pending && to.kind === 'me')) return { blocked: 'location' };
+        if (from.pending || to.pending) return { blocked: 'resolving' };
+        if (!stops.length) return { blocked: null };
+        const fromStop = nearestStop(from, stops, walkGraph);
+        if (!fromStop || fromStop.m > ACCESS_RADIUS_M) return { blocked: 'noAccessFrom', nearest: fromStop };
+        const toStop = nearestStop(to, stops, walkGraph);
+        if (!toStop || toStop.m > ACCESS_RADIUS_M) return { blocked: 'noAccessTo', nearest: toStop };
+        return { blocked: null };
+    }, [from, to, samePlace, stops, walkGraph]);
 
     const routeByLine = useMemo(() => {
         const map = new Map();
@@ -130,8 +145,8 @@ const PlannerView = () => {
     }, [routes]);
 
     const journey = useMemo(
-        () => (option && from && to ? buildJourney({ option, from, to, stopsById, routes: routeByLine }) : null),
-        [option, from, to, stopsById, routeByLine],
+        () => (option && from && to ? buildJourney({ option, from, to, stopsById, routes: routeByLine, walker: walkGraph }) : null),
+        [option, from, to, stopsById, routeByLine, walkGraph],
     );
 
     useEffect(() => {
@@ -218,8 +233,8 @@ const PlannerView = () => {
         if (!to) {
             return (
                 <>
-                    {from?.pending && !geoError && <p className="mt-4 mb-0 text-sm font-semibold text-ink-3">{t('home.locPending')}</p>}
-                    {from?.pending && geoError &&
+                    {from?.kind === 'me' && from.pending && !geoError && <p className="mt-4 mb-0 text-sm font-semibold text-ink-3">{t('home.locPending')}</p>}
+                    {from?.kind === 'me' && from.pending && geoError &&
                         message(
                             t('planner.locationNeeded'),
                             <div className="mt-3 flex gap-2">
@@ -243,7 +258,7 @@ const PlannerView = () => {
                 <div className="mt-3"><Chip accent onClick={retry}>{t('home.locRetry')}</Chip></div>,
             );
         }
-        if (state === 'loading' || !stops.length) return <p className="mt-4 mb-0 text-sm font-semibold text-ink-3">{t('planner.loading')}</p>;
+        if (state === 'loading' || blocked === 'resolving' || !stops.length) return <p className="mt-4 mb-0 text-sm font-semibold text-ink-3">{t('planner.loading')}</p>;
         if (state === 'no_service') return message(day === 'workday' ? t('home.noTimetableToday') : t('home.weekendMissing'));
         if (blocked === 'location') {
             return geoError
@@ -256,7 +271,16 @@ const PlannerView = () => {
                 )
                 : <p className="mt-4 mb-0 text-sm font-semibold text-ink-3">{t('home.locPending')}</p>;
         }
-        if (blocked) return message(t(`planner.${blocked}`));
+        if (blocked) {
+            return message(
+                t(`planner.${blocked}`),
+                nearest && (
+                    <p className="mt-2 mb-0 text-sm font-semibold text-ink-3">
+                        {t('planner.nearestStopHint', { name: nameOf(nearest.id), dist: fmtDistance(nearest.m) })}
+                    </p>
+                ),
+            );
+        }
         if (!options.length) return message(t('planner.noRoute'));
 
         if (!isDesktop && current.open && option && !pickLost) {
@@ -317,7 +341,7 @@ const PlannerView = () => {
 
     return (
         <div
-            className="px-4 pt-0.5 pb-8"
+            className={isDesktop ? 'px-[22px] pt-[22px] pb-7' : 'px-4 pt-0.5 pb-8'}
             onKeyDown={(event) => {
                 if (event.key !== 'Escape' || !timeOpen) return;
                 event.preventDefault();
@@ -325,7 +349,11 @@ const PlannerView = () => {
             }}
         >
             {isDesktop && <Eyebrow>{t('planner.eyebrow')}</Eyebrow>}
-            <h1 className="mt-0 mb-3.5 text-[25px]! leading-[1.1] font-extrabold tracking-[-0.025em] text-ink">
+            <h1
+                className={`mb-3.5 leading-[1.1] font-extrabold text-ink ${
+                    isDesktop ? 'mt-2 text-[26px]! tracking-[-0.03em]' : 'mt-0 text-[25px]! tracking-[-0.025em]'
+                }`}
+            >
                 {to ? t('planner.headingHow') : t('planner.headingWhere')}
             </h1>
             <PlanForm
