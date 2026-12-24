@@ -28,12 +28,22 @@ const useTripPlan = ({ from, to, at, mode, nowMin, day }) => {
         });
     }, [walkReady, planner, from, to, at, mode, nowMin]);
 
+    const reason = useMemo(() => {
+        if (options.length || !walkReady || !planner?.hasService || !from || !to || from.pending || to.pending) return null;
+        if (from.param === to.param) return null;
+        return planner.explain(toPlannerPlace(from), toPlannerPlace(to), {
+            at: at ?? undefined,
+            mode: mode === 'arrive' ? 'arrive' : 'depart',
+            now: nowMin,
+        });
+    }, [options, walkReady, planner, from, to, at, mode, nowMin]);
+
     let state = 'ready';
     if (status === 'error') state = 'error';
     else if (!planner || !walkReady) state = 'loading';
     else if (!planner.hasService) state = 'no_service';
 
-    return { planner, options, state, retry };
+    return { planner, options, reason, state, retry };
 };
 
 export default useTripPlan;

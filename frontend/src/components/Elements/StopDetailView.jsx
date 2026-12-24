@@ -14,7 +14,7 @@ import {
     nextDayTypeOf,
 } from '../../utils/departures';
 import useTimetable from '../../hooks/useTimetable';
-import { walkMeters, walkMinutes } from '../../utils/walking';
+import { streetMeters, walkMinutes } from '../../utils/walking';
 import useStore from '../../store/client/useStore';
 
 const StopDetailView = () => {
@@ -26,6 +26,7 @@ const StopDetailView = () => {
 
     const selectedStopId = useStore((state) => state.selectedStopId);
     const currentLocation = useStore((state) => state.currentLocation);
+    const walkGraph = useStore((state) => state.walkGraph);
     const favourites = useStore((state) => state.favourites);
     const toggleFavourite = useStore((state) => state.toggleFavourite);
     const clearSelectedStop = useStore((state) => state.clearSelectedStop);
@@ -73,7 +74,7 @@ const StopDetailView = () => {
 
     const hasLocation = currentLocation?.lat != null && currentLocation?.lng != null;
     const meters = hasLocation
-        ? walkMeters({ lat: currentLocation.lat, lng: currentLocation.lng }, stop.location)
+        ? streetMeters(walkGraph, { lat: currentLocation.lat, lng: currentLocation.lng }, stop.location)
         : null;
     const isFav = favourites.includes(stop.id);
     const isWeekend = day !== 'workday';

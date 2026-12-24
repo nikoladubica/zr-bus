@@ -10,6 +10,8 @@ export { placeKey } from './access';
 const ARRIVE_LOOKBACK_MIN = 120;
 const ARRIVE_MAX_STEPS = 40;
 const RIDE_MEMO_RESET_MIN = 60;
+// A search catches first buses up to MAX_WAIT_MIN (ride.js) ahead, so this step leaves no gaps.
+const EXPLAIN_STEP_MIN = 120;
 
 /**
  * Place: { kind: 'me', lat, lng } | { kind: 'stop', locationId } | { kind: 'point', lat, lng, label }
@@ -30,6 +32,8 @@ const RIDE_MEMO_RESET_MIN = 60;
  *   walker (utils/walkGraph) makes access, transfer and walk-only distances follow streets; without it they are estimated.
  *   plan(from, to, { at, mode: 'depart'|'arrive', now }) -> Option[]
  *   later(option, n = 2) -> Option[]
+ *   explain(from, to, { at, mode, now }) -> why plan() found nothing:
+ *     { reason: 'later', leave } a connection exists later today | { reason: 'ended' } only earlier today | { reason: 'none' }
  *   nearbyDepartures(place, { at, limit }) -> [{ locationId, lineId, number, color, mins, walkMin, m, leave }]
  */
 export const createPlanner = ({ timetable, stops, lines, walker = null }) => {
@@ -61,7 +65,11 @@ export const createPlanner = ({ timetable, stops, lines, walker = null }) => {
         });
     });
 
-    const hasService = [...rows.values()].some((seq) => seq.some(([, times]) => times.length > 0));
+    let lastTime = -1;
+    rows.forEach((seq) => seq.forEach(([, times]) => {
+        if (times.length) lastTime = Math.max(lastTime, times[times.length - 1]);
+    }));
+    const hasService = lastTime >= 0;
     const servedIds = new Set(stopPos.keys());
     const transfers = buildTransferTable(stopList.filter((stop) => servedIds.has(stop.id)), walker);
     const ride = createRide(rows, stopsById);
@@ -86,7 +94,7 @@ export const createPlanner = ({ timetable, stops, lines, walker = null }) => {
             const start = Math.max(now, target - ARRIVE_LOOKBACK_MIN);
             resetMemo(start);
             const results = [];
-            engine.search(origin, destination, start).forEach((seed) => {
+            engine.profile(origin, destination, start, target).forEach((seed) => {
                 let current = null;
                 let t = start;
                 for (let step = 0; step < ARRIVE_MAX_STEPS; step += 1) {
@@ -103,8 +111,43 @@ export const createPlanner = ({ timetable, stops, lines, walker = null }) => {
 
         const t0 = Math.max(now, options.at ?? now);
         resetMemo(t0);
-        const found = engine.search(origin, destination, t0);
+        const found = engine.profile(origin, destination, t0);
         return rankDeparture(found, engine.walkOnly(from, to, t0, false));
+    };
+
+    const explain = (from, to, options = {}) => {
+        if (!hasService || !from || !to || placeKey(from) === placeKey(to)) return null;
+        const mode = options.mode === 'arrive' ? 'arrive' : 'depart';
+        const now = options.now ?? belgradeMinuteOfDay();
+        const start = mode === 'arrive'
+            ? Math.max(now, (options.at ?? now) - ARRIVE_LOOKBACK_MIN)
+            : Math.max(now, options.at ?? now);
+        const origin = accessFor(from, stopList, servedIds, stopsById, walker);
+        const destination = accessFor(to, stopList, servedIds, stopsById, walker);
+        const firstLeave = (t) => {
+            const found = engine.search(origin, destination, t);
+            return found.length ? Math.min(...found.map((option) => option.leave)) : null;
+        };
+
+        let result = { reason: 'none' };
+        for (let t = start; t <= lastTime; t += EXPLAIN_STEP_MIN) {
+            const leave = firstLeave(t);
+            if (leave != null) {
+                result = { reason: 'later', leave };
+                break;
+            }
+        }
+        if (result.reason === 'none') {
+            for (let t = 0; t < start; t += EXPLAIN_STEP_MIN) {
+                if (firstLeave(t) != null) {
+                    result = { reason: 'ended' };
+                    break;
+                }
+            }
+        }
+        ride.clear();
+        lastAt = null;
+        return result;
     };
 
     const later = (option, n = 2) => {
@@ -142,5 +185,5 @@ export const createPlanner = ({ timetable, stops, lines, walker = null }) => {
         return list.sort((a, b) => a.mins - b.mins || a.walkMin - b.walkMin).slice(0, limit);
     };
 
-    return { plan, later, nearbyDepartures, hasService };
+    return { plan, later, explain, nearbyDepartures, hasService };
 };
