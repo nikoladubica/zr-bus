@@ -59,6 +59,10 @@
   border-bottom: 2px solid #808080;
   overflow-y: auto;
 }
+.win-panel {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
 .win-panel::-webkit-scrollbar {
   width: 16px;
 }
