@@ -109,7 +109,7 @@ const PlannerView = () => {
         [setParams],
     );
 
-    const { planner, options, state, retry } = useTripPlan({ from, to, at: planAt, mode, nowMin, day });
+    const { planner, options, reason, state, retry } = useTripPlan({ from, to, at: planAt, mode, nowMin, day });
 
     const samePlace = !!from && !!to && from.param === to.param;
     const { sel, pickLost } = useMemo(() => {
@@ -281,7 +281,10 @@ const PlannerView = () => {
                 ),
             );
         }
-        if (!options.length) return message(t('planner.noRoute'));
+        if (!options.length) {
+            if (reason?.reason === 'later') return message(t('planner.noRouteLater', { time: clockLabel(reason.leave) }));
+            return message(t(reason?.reason === 'ended' ? 'planner.noRouteEnded' : 'planner.noRoute'));
+        }
 
         if (!isDesktop && current.open && option && !pickLost) {
             return (
