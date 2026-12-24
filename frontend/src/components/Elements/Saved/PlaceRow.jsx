@@ -4,7 +4,7 @@ import useLanguage from '../../../hooks/useLanguage';
 import { placeIcon, placeLabelKey } from '../../../utils/places';
 
 const PlaceRow = ({ kind, place, stopsById, onSet, onEdit, onRemove, onOpen }) => {
-    const { t, name } = useLanguage();
+    const { t, name, local } = useLanguage();
 
     const labelKey = placeLabelKey({ kind });
     const title = place ? (labelKey ? t(labelKey) : place.label) : t(labelKey);
@@ -14,7 +14,7 @@ const PlaceRow = ({ kind, place, stopsById, onSet, onEdit, onRemove, onOpen }) =
         const location = stopsById.get(place.target.locationId)?.location;
         subtitle = location ? name(location) : null;
     } else if (place?.target?.type === 'point') {
-        subtitle = place.target.label || t('saved.myLocation');
+        subtitle = place.target.address ? local(place.target.label) : place.target.label || t('saved.myLocation');
     }
 
     return (

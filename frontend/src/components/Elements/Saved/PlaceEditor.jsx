@@ -4,11 +4,12 @@ import StopPicker from '../StopPicker';
 import { Icon } from '../../UI';
 import useLanguage from '../../../hooks/useLanguage';
 import useMapNetwork from '../../../hooks/useMapNetwork';
+import { addressLabel, addressParam } from '../../../utils/addresses';
 import { PLACE_ICONS, placeLabelKey } from '../../../utils/places';
 import useStore from '../../../store/client/useStore';
 
 const PlaceEditor = ({ kind, place, onDone }) => {
-    const { t } = useLanguage();
+    const { t, local } = useLanguage();
     const setPlace = useStore((state) => state.setPlace);
     const favourites = useStore((state) => state.favourites);
 
@@ -19,12 +20,18 @@ const PlaceEditor = ({ kind, place, onDone }) => {
     const [locating, setLocating] = useState(false);
     const [error, setError] = useState(null);
 
-    const targetKey = target?.type === 'stop' ? `s${target.locationId}` : target ? 'p' : null;
+    const targetKey = target?.type === 'stop' ? `s${target.locationId}` : target?.address ? 'a' : target ? 'p' : null;
     const needsLabel = isCustom && !label.trim();
     const canSave = target != null && !needsLabel;
 
     const pickStop = useCallback((stop) => {
         setTarget({ type: 'stop', locationId: stop.id });
+        setError(null);
+    }, []);
+
+    // Label kept in Latin script; it is transliterated for display.
+    const pickAddress = useCallback((hit) => {
+        setTarget({ type: 'point', lat: hit.lat, lng: hit.lng, label: addressLabel(hit, 'lat'), address: addressParam(hit) });
         setError(null);
     }, []);
 
@@ -132,9 +139,10 @@ const PlaceEditor = ({ kind, place, onDone }) => {
                 {targetKey === 'p' && <Icon name="check" size={18} className="ml-auto" />}
             </button>
 
-            <StopPicker onPick={pickStop} suggestedIds={favourites} label={t('saved.searchStop')} />
+            <StopPicker onPick={pickStop} onPickAddress={pickAddress} suggestedIds={favourites} />
 
             {target?.type === 'stop' && <SelectedStop id={target.locationId} />}
+            {target?.address && <Selected text={local(target.label)} />}
 
             {error && (
                 <p role="alert" className="m-0 text-sm font-semibold text-ink-2">
@@ -154,17 +162,23 @@ const PlaceEditor = ({ kind, place, onDone }) => {
     );
 };
 
-const SelectedStop = ({ id }) => {
-    const { t, name } = useLanguage();
-    const { stopsById } = useMapNetwork();
-    const location = stopsById.get(id)?.location;
+const Selected = ({ text }) => {
+    const { t } = useLanguage();
 
     return (
         <p className="m-0 flex items-center gap-1.5 text-sm font-bold text-accent">
-            <Icon name="check" size={16} />
-            {t('saved.selectedStop', { name: location ? name(location) : '' })}
+            <Icon name="check" size={16} className="flex-none" />
+            {t('saved.selectedStop', { name: text })}
         </p>
     );
+};
+
+const SelectedStop = ({ id }) => {
+    const { name } = useLanguage();
+    const { stopsById } = useMapNetwork();
+    const location = stopsById.get(id)?.location;
+
+    return <Selected text={location ? name(location) : ''} />;
 };
 
 export default PlaceEditor;
