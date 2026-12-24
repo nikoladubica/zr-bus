@@ -434,10 +434,17 @@ const messages = {
     'planner.noAccessFrom': { lat: 'Nema stanica u blizini polazne tačke', en: 'No stops near the starting point' },
     'planner.noAccessTo': { lat: 'Nema stanica u blizini odredišta', en: 'No stops near the destination' },
     'planner.noRoute': {
-        lat: 'Nema veze sa najviše jednim presedanjem. Probajte drugo vreme.',
-        en: 'No connection with at most one transfer. Try another time.',
+        lat: 'Između ova dva mesta nema autobuske veze, ni sa dva presedanja.',
+        en: 'There is no bus connection between these places, even with two transfers.',
     },
-    'planner.noRouteTime': { lat: 'Nema veze u ovom periodu. Probajte drugo vreme.', en: 'No connection at this time. Try another time.' },
+    'planner.noRouteLater': {
+        lat: 'Nema veze u ovom periodu. Sledeća polazi u {time}.',
+        en: 'No connection around this time. The next one leaves at {time}.',
+    },
+    'planner.noRouteEnded': {
+        lat: 'Danas više nema autobuske veze između ova dva mesta.',
+        en: 'There are no more bus connections between these places today.',
+    },
     'planner.locationNeeded': {
         lat: 'Vaša lokacija nije dostupna. Izaberite polaznu stanicu.',
         en: 'Your location is not available. Pick a starting stop.',

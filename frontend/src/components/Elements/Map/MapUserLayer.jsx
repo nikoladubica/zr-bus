@@ -14,6 +14,7 @@ const MapUserLayer = ({ stopsById }) => {
     const currentLocation = useStore((state) => state.currentLocation);
     const walkTo = useStore((state) => state.mapView.walkTo);
     const mode = useStore((state) => state.mapView.mode);
+    const walkGraph = useStore((state) => state.walkGraph);
 
     const hasUser = currentLocation?.lat != null && currentLocation?.lng != null;
     const target = useMemo(() => {
@@ -25,14 +26,13 @@ const MapUserLayer = ({ stopsById }) => {
         return { lat, lng, label: walkTo.label ?? (stop ? name(stop.location) : null), minutes: walkTo.minutes };
     }, [walkTo, stopsById, name]);
 
-    const walkLine = useMemo(() => (hasUser && target ? {
-        type: 'Feature',
-        geometry: {
-            type: 'LineString',
-            coordinates: [[Number(currentLocation.lng), Number(currentLocation.lat)], [target.lng, target.lat]],
-        },
-        properties: {},
-    } : null), [hasUser, target, currentLocation]);
+    // Along streets when the walking graph is loaded and both ends are on it; a straight line otherwise.
+    const walkLine = useMemo(() => {
+        if (!hasUser || !target) return null;
+        const me = { lat: Number(currentLocation.lat), lng: Number(currentLocation.lng) };
+        const coordinates = walkGraph?.path(me, target) ?? [[me.lng, me.lat], [target.lng, target.lat]];
+        return { type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: {} };
+    }, [hasUser, target, currentLocation, walkGraph]);
 
     return (
         <>
@@ -41,7 +41,7 @@ const MapUserLayer = ({ stopsById }) => {
                     <Layer
                         id="walk-line"
                         type="line"
-                        layout={{ 'line-cap': 'round' }}
+                        layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                         paint={{ 'line-color': colors.accent, 'line-width': 3, 'line-dasharray': [0.1, 2.2] }}
                     />
                 </Source>
