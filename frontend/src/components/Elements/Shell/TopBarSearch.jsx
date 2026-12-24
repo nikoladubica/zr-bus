@@ -99,7 +99,7 @@ const TopBarSearch = ({ inputRef }) => {
 
     return (
         <div ref={wrapRef} className="relative flex-1 max-w-[440px] ml-auto">
-            <label className="h-11 flex items-center gap-2.5 px-3.5 rounded-[13px] bg-surface-2 text-ink-3 focus-within:ring-2 focus-within:ring-accent">
+            <label className="h-11 flex items-center gap-2.5 px-3.5 rounded-[13px] bg-surface-2 text-ink-3 focus-within:bg-surface focus-within:shadow-pop-sm">
                 <Icon name="search" size={18} />
                 <input
                     ref={inputRef}

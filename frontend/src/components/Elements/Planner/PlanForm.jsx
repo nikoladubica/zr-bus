@@ -26,7 +26,7 @@ const Row = ({ field, place, editing, query, onQuery, onOpen, onClose }) => {
             onKeyDown={(event) => {
                 if (!editing && (event.key === 'Enter' || event.key === ' ')) onOpen();
             }}
-            className={`flex items-center gap-3 min-h-[52px] px-3 rounded-[14px] cursor-text ${editing ? 'bg-surface ring-2 ring-accent' : ''}`}
+            className={`flex items-center gap-3 min-h-[52px] px-3 rounded-[14px] cursor-text ${editing ? 'bg-surface' : ''}`}
         >
             <span className="w-4 flex-none grid place-items-center">
                 <span className={dot} />
