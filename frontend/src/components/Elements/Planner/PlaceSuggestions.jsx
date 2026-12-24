@@ -48,7 +48,7 @@ const Row = ({ icon, me = false, title, sub, onPick, onDepartures, departuresLab
 );
 
 const PlaceSuggestions = ({ field, query, onPick, onDepartures }) => {
-    const { t, name, lang } = useLanguage();
+    const { t, name, lang, local } = useLanguage();
     const { stops, colors } = useMapNetwork();
     const places = useStore((state) => state.places);
     const walkGraph = useStore((state) => state.walkGraph);
@@ -81,7 +81,7 @@ const PlaceSuggestions = ({ field, query, onPick, onDepartures }) => {
                 param: `place:${place.id}`,
                 icon: placeIcon(place),
                 title: label,
-                sub: stop ? name(stop.location) : t('planner.pointOnMap'),
+                sub: stop ? name(stop.location) : place.target.address ? local(place.target.label) : t('planner.pointOnMap'),
             });
         });
         if (saved.length) out.push({ key: 'saved', title: t('planner.sectionSaved'), rows: saved });
