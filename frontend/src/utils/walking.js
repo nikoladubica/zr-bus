@@ -24,3 +24,9 @@ export const walkDistances = (walker, origin, targets, limitM) => {
     });
     return out;
 };
+
+// Walking metres from a to b along streets when the walking graph can answer within limitM, otherwise the estimate.
+export const streetMeters = (walker, a, b, limitM = 3000) => {
+    const m = walker?.distance(a, b, limitM);
+    return Number.isFinite(m) ? m : walkMeters(a, b);
+};
