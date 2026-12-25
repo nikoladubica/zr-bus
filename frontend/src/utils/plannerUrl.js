@@ -1,5 +1,7 @@
 import { parseAddressParam } from './addresses';
 
+export const PLANNER_PATH = '/planer';
+
 export const clockToMinutes = (value) => {
     const match = /^(\d{1,2}):(\d{2})$/.exec(value ?? '');
     if (!match) return null;

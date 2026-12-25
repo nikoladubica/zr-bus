@@ -3,13 +3,18 @@ import { useEffect, useRef } from 'react';
 import { Icon, TimeChip } from '../../UI';
 import useLanguage from '../../../hooks/useLanguage';
 
-const Row = ({ field, place, editing, query, onQuery, onOpen, onClose }) => {
+const Row = ({ field, place, editing, pickedKey, query, onQuery, onOpen, onClose }) => {
     const { t } = useLanguage();
+    const rowRef = useRef(null);
     const inputRef = useRef(null);
 
     useEffect(() => {
         if (editing) inputRef.current?.focus();
     }, [editing]);
+
+    useEffect(() => {
+        if (pickedKey) rowRef.current?.scrollIntoView({ block: 'nearest' });
+    }, [pickedKey]);
 
     const dot =
         field === 'to'
@@ -20,14 +25,22 @@ const Row = ({ field, place, editing, query, onQuery, onOpen, onClose }) => {
 
     return (
         <div
+            ref={rowRef}
             role="button"
             tabIndex={editing ? -1 : 0}
             onClick={onOpen}
             onKeyDown={(event) => {
                 if (!editing && (event.key === 'Enter' || event.key === ' ')) onOpen();
             }}
-            className={`flex items-center gap-3 min-h-[52px] px-3 rounded-[14px] cursor-text ${editing ? 'bg-surface' : ''}`}
+            className={`relative isolate scroll-my-24 flex items-center gap-3 min-h-[52px] px-3 rounded-[14px] cursor-text ${editing ? 'bg-surface' : ''}`}
         >
+            {pickedKey && (
+                <span
+                    key={pickedKey}
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 rounded-[14px] bg-accent-soft ring-2 ring-inset ring-accent pointer-events-none animate-pick-flash"
+                />
+            )}
             <span className="w-4 flex-none grid place-items-center">
                 <span className={dot} />
             </span>
@@ -67,7 +80,7 @@ const Row = ({ field, place, editing, query, onQuery, onOpen, onClose }) => {
     );
 };
 
-const PlanForm = ({ from, to, field, query, timeLabel, timeOpen, onQuery, onField, onSwap, onTime }) => {
+const PlanForm = ({ from, to, field, picked, query, timeLabel, timeOpen, onQuery, onField, onSwap, onTime }) => {
     const { t } = useLanguage();
 
     return (
@@ -77,6 +90,7 @@ const PlanForm = ({ from, to, field, query, timeLabel, timeOpen, onQuery, onFiel
                     field="from"
                     place={from}
                     editing={field === 'from'}
+                    pickedKey={picked?.field === 'from' ? picked.key : null}
                     query={query}
                     onQuery={onQuery}
                     onOpen={() => onField('from')}
@@ -87,6 +101,7 @@ const PlanForm = ({ from, to, field, query, timeLabel, timeOpen, onQuery, onFiel
                     field="to"
                     place={to}
                     editing={field === 'to'}
+                    pickedKey={picked?.field === 'to' ? picked.key : null}
                     query={query}
                     onQuery={onQuery}
                     onOpen={() => onField('to')}

@@ -58,6 +58,7 @@ const createLineSlice = (set, get) => ({
     mapView: DEFAULT_MAP_VIEW,
     mapFit: null,
     kreni: null,
+    lastPlan: null,
     timetables: {},
     timetableStatus: {},
     allLinesLocations: [],
@@ -66,6 +67,8 @@ const createLineSlice = (set, get) => ({
     walkGraphStatus: 'idle',
 
     setKreni: (kreni) => set({ kreni }),
+
+    rememberPlan: (search) => set({ lastPlan: { search, at: Date.now() } }),
 
     setMapInsets: (insets) => {
         const current = get().mapInsets;

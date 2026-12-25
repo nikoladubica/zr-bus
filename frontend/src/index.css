@@ -98,6 +98,27 @@
     }
 }
 
+@keyframes zr-pick-flash {
+    0%,
+    100% {
+        opacity: 0;
+    }
+    20%,
+    55% {
+        opacity: 1;
+    }
+}
+
+/* Reduced motion: the highlight switches on and off instead of fading. !important beats the global animation reset. */
+@utility animate-pick-flash {
+    opacity: 0;
+    animation: zr-pick-flash 1.3s ease-in-out 0.2s;
+    @media (prefers-reduced-motion: reduce) {
+        animation-duration: 1.6s !important;
+        animation-timing-function: step-end;
+    }
+}
+
 :root {
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, system-ui, sans-serif;
     font-size: 15px;

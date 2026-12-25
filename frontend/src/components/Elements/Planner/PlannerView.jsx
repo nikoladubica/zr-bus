@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 
 import PlaceSuggestions from './PlaceSuggestions';
 import PlanForm from './PlanForm';
@@ -39,6 +39,7 @@ const PlannerView = () => {
     const { t, name, fmtDistance } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
+    const navigationType = useNavigationType();
     const [params, setParams] = useSearchParams();
     const isDesktop = useMediaQuery('(min-width: 1024px)');
     const now = useNow();
@@ -53,6 +54,7 @@ const PlannerView = () => {
     const startDemoPicking = useStore((state) => state.startDemoPicking);
     const snapSheetTo = useStore((state) => state.snapSheetTo);
     const fetchStopDepartures = useStore((state) => state.fetchStopDepartures);
+    const rememberPlan = useStore((state) => state.rememberPlan);
     const timetable = useStore((state) => state.timetables[day]) ?? null;
     const walkGraph = useStore((state) => state.walkGraph);
 
@@ -80,8 +82,23 @@ const PlannerView = () => {
         if (location.state?.focusField) {
             setField(location.state.focusField);
             setQuery('');
+        } else if (location.state?.pickedField) {
+            setField(null);
+            setQuery('');
         }
     }
+
+    // Going back or reloading keeps the history state, but nothing was picked then.
+    const picked =
+        location.state?.pickedField && navigationType !== 'POP'
+            ? { field: location.state.pickedField, key: location.key }
+            : null;
+
+    useEffect(() => {
+        const save = () => rememberPlan(location.search);
+        save();
+        return save;
+    }, [location.search, rememberPlan]);
 
     useEffect(() => {
         if (!notice) return undefined;
@@ -363,6 +380,7 @@ const PlannerView = () => {
                 from={from}
                 to={to}
                 field={field}
+                picked={picked}
                 query={query}
                 timeLabel={timeLabel}
                 timeOpen={timeOpen}

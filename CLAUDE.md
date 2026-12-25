@@ -82,6 +82,7 @@ One store (`store/client/useStore.js`) built from slices; always select with ind
 - `mapView` (in `createLineSlice`) — `mode` (network|nearby|line|journey), `highlightLine`, `selectedLine`, `selectedDirection`, `selectedStop`, `hoverStop`, `journey`, `walkTo`; plus `mapFit` / `requestMapFit`
 - `createPlacesSlice` — saved places (`places`, `setPlace`, `removePlace`, `reorderPlaces`), persisted in localStorage `zrbus_places`
 - Planner state lives in the URL (`/planer?from=…&to=…&at=…&mode=arr`, see `utils/plannerUrl.js`); the engine is `utils/planner/` (`createPlanner(...).plan(from, to, {at, mode})`)
+- Links that set one end of a trip from a stop or search use `hooks/usePlanLink.js`: it keeps the other end (from the URL, or `lastPlan` for 30 min off the planner) and makes the chosen field flash
 
 ## i18n
 
