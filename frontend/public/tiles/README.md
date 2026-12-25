@@ -1,15 +1,15 @@
 # Map tiles
 
-`zrenjanin.pmtiles` is a vector-tile extract of Zrenjanin from the Protomaps daily planet build
+`zrenjanin.pmtiles` is a vector-tile extract of Zrenjanin and its villages from the Protomaps daily planet build
 (Protomaps basemap layout v4, OpenStreetMap data, © OpenStreetMap contributors, ODbL).
 The Home map reads it directly through HTTP range requests (`pmtiles:///tiles/zrenjanin.pmtiles`).
 
 - Build date: **2026-12-21** (`https://build.protomaps.com/20261221.pmtiles`)
-- Bounding box: `20.28,45.28,20.50,45.46` (the ticket bbox `20.30,45.30,20.48,45.44` plus a 0.02° margin)
+- Bounding box: `19.94,45.05,20.84,45.71` (the city and every village of the municipality)
 - Max zoom: 15 (MapLibre overzooms beyond that)
-- Size: ~4.4 MB
+- Size: ~22 MB (browsers only download the tiles they show)
 
-If you change the bbox, also update `CITY_BOUNDS` in `src/utils/cityArea.js`.
+Keep the box centred on the city (`20.39,45.38`), or zooming out and in again drifts away from it. If you change it, also update `TILES_BOUNDS` in `src/components/Elements/Map/mapStyles.js`.
 
 ## Regenerate
 
@@ -17,7 +17,7 @@ If you change the bbox, also update `CITY_BOUNDS` in `src/utils/cityArea.js`.
 # brew install pmtiles   (or https://github.com/protomaps/go-pmtiles/releases)
 # latest build date: https://maps.protomaps.com/builds/
 pmtiles extract https://build.protomaps.com/20261221.pmtiles frontend/public/tiles/zrenjanin.pmtiles \
-  --bbox=20.28,45.28,20.50,45.46 --maxzoom=15
+  --bbox=19.94,45.05,20.84,45.71 --maxzoom=15
 ```
 
 ## Hosting

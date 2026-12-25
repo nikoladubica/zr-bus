@@ -12,7 +12,7 @@ import MapLabels from './MapLabels';
 import MapNetworkLayers, { HIT_LAYER_ID, STOPS_LAYER_ID } from './MapNetworkLayers';
 import MapStopPopup from './MapStopPopup';
 import MapUserLayer from './MapUserLayer';
-import { getHomeStyle, maplibregl, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED } from './mapStyles';
+import { getHomeStyle, maplibregl, MIN_ZOOM, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED, TILES_BOUNDS } from './mapStyles';
 import { CITY_BOUNDS } from '../../../utils/cityArea';
 import { buildSampleJourney } from '../../../utils/sampleJourney';
 import { position } from '../../../utils/enums';
@@ -211,8 +211,8 @@ const Map = ({ onStopClick, onLineClick }) => {
                     zoom: mapZoom,
                 }}
                 mapStyle={getHomeStyle(theme)}
-                maxBounds={CITY_BOUNDS}
-                minZoom={11}
+                maxBounds={demoPicking ? CITY_BOUNDS : TILES_BOUNDS}
+                minZoom={MIN_ZOOM}
                 maxZoom={19}
                 maxPitch={70}
                 style={{ width: '100%', height: '100%' }}

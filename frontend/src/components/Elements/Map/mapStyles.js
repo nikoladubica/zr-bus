@@ -14,6 +14,12 @@ export { maplibregl };
 export const ORBIT_ROTATE_SPEED = 0.4;
 export const ORBIT_PITCH_SPEED = -0.25;
 
+// Must match the bbox the .pmtiles file was extracted with (see public/tiles/README.md).
+// Centred on the city: at the lowest zoom maxBounds pins the camera to the middle of this box.
+export const TILES_BOUNDS = [[19.94, 45.05], [20.84, 45.71]];
+// Any lower and a phone screen spans the whole box, which locks the city behind the bottom sheet.
+export const MIN_ZOOM = 10;
+
 const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
 const PROTOMAPS_ATTRIBUTION = `<a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a> ${OSM_ATTRIBUTION}`;
 
