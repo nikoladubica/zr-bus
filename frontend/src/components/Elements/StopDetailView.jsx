@@ -5,6 +5,7 @@ import { Card, Icon, IconButton, LineBadge } from '../UI';
 import useLanguage from '../../hooks/useLanguage';
 import useNow from '../../hooks/useNow';
 import { LEAD_MIN, useReminders } from '../../hooks/useReminders';
+import usePlanLink from '../../hooks/usePlanLink';
 import useTransit from '../../hooks/useTransit';
 import {
     clockLabel,
@@ -19,6 +20,7 @@ import useStore from '../../store/client/useStore';
 
 const StopDetailView = () => {
     const { t, name, fmtDistance } = useLanguage();
+    const { planLink } = usePlanLink();
     const now = useNow();
     const nowMin = minuteOfDay(now);
     const day = dayTypeOf(now);
@@ -109,13 +111,13 @@ const StopDetailView = () => {
 
             <div className="mt-3.5 grid grid-cols-2 gap-2">
                 <Link
-                    to={`/planer?from=stop:${stop.id}`}
+                    {...planLink('from', `stop:${stop.id}`)}
                     className="grid h-11 place-items-center rounded-control bg-accent-soft text-accent! font-extrabold! text-[15px] no-underline"
                 >
                     {t('stop.from')}
                 </Link>
                 <Link
-                    to={`/planer?to=stop:${stop.id}`}
+                    {...planLink('to', `stop:${stop.id}`)}
                     className="grid h-11 place-items-center rounded-control bg-accent-soft text-accent! font-extrabold! text-[15px] no-underline"
                 >
                     {t('stop.to')}

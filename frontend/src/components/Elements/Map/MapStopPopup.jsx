@@ -8,6 +8,7 @@ import { BOARD_WINDOW_MIN, dayTypeOf, groupDepartures, minuteOfDay } from '../..
 import { walkMeters, walkMinutes } from '../../../utils/walking';
 import useLanguage from '../../../hooks/useLanguage';
 import useNow from '../../../hooks/useNow';
+import usePlanLink from '../../../hooks/usePlanLink';
 import useTransit from '../../../hooks/useTransit';
 import useStore from '../../../store/client/useStore';
 
@@ -17,6 +18,7 @@ const action =
 const MapStopPopup = () => {
     const { t, name, fmtDistance } = useLanguage();
     const navigate = useNavigate();
+    const { planLink } = usePlanLink();
     const now = useNow();
     const nowMin = minuteOfDay(now);
     const day = dayTypeOf(now);
@@ -108,11 +110,12 @@ const MapStopPopup = () => {
                 )}
             </div>
             <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-                <Link to={`/planer?from=stop:${stop.id}`} className={action}>{t('stop.from')}</Link>
-                <Link to={`/planer?to=stop:${stop.id}`} className={action}>{t('stop.to')}</Link>
+                <Link {...planLink('from', `stop:${stop.id}`)} onClick={closeStopPopup} className={action}>{t('stop.from')}</Link>
+                <Link {...planLink('to', `stop:${stop.id}`)} onClick={closeStopPopup} className={action}>{t('stop.to')}</Link>
             </div>
             <Link
-                to={`/planer?to=stop:${stop.id}`}
+                {...planLink('to', `stop:${stop.id}`)}
+                onClick={closeStopPopup}
                 className="mt-1.5 grid h-9 place-items-center rounded-[11px] bg-accent text-accent-ink! text-[13px] font-bold! no-underline"
             >
                 {t('popup.howToGet')}

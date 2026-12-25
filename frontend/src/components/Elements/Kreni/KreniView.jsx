@@ -32,6 +32,8 @@ const KreniView = ({ kreni }) => {
     const location = useLocation();
     const { default: mapRef } = useMap();
     const setKreni = useStore((state) => state.setKreni);
+    const openLocationPrompt = useStore((state) => state.openLocationPrompt);
+    const isDemo = useStore((state) => state.demoLocation !== null);
     const setMapInsets = useStore((state) => state.setMapInsets);
 
     const now = useTick(1000);
@@ -140,6 +142,11 @@ const KreniView = ({ kreni }) => {
         else navigate('/', { replace: true });
     };
 
+    const setDemo = () => {
+        leave();
+        openLocationPrompt();
+    };
+
     const replan = () => {
         const target = kreni.replan ?? '/planer';
         setKreni(null);
@@ -159,7 +166,8 @@ const KreniView = ({ kreni }) => {
 
     const untilDep = Math.max(0, Math.ceil(dep - nowMin));
     const departText = untilDep > 0 ? t('kreni.departs', { time: clockLabel(dep), n: untilDep }) : t('kreni.departsNow', { time: clockLabel(dep) });
-    const blocked = tracker.permission === 'denied' || tracker.permission === 'unavailable';
+    const outside = tracker.permission === 'outside';
+    const blocked = outside || tracker.permission === 'denied' || tracker.permission === 'unavailable';
     const destName = kreni.dest ? name(kreni.dest) : '';
 
     return (
@@ -183,15 +191,26 @@ const KreniView = ({ kreni }) => {
                 {blocked ? (
                     <>
                         <h1 className="m-0 text-[26px]! leading-tight font-[850] tracking-[-0.03em] text-bad">
-                            {t('kreni.deniedTitle')}
+                            {t(outside ? 'kreni.outsideTitle' : 'kreni.deniedTitle')}
                         </h1>
                         <p className="mt-2 mb-0 text-[15px] font-medium text-ink-2">
-                            {tracker.permission === 'denied' ? t('kreni.deniedBody') : t('kreni.unavailableBody')}
+                            {t(`kreni.${tracker.permission}Body`)}
                         </p>
+                        {outside && (
+                            <button
+                                type="button"
+                                onClick={setDemo}
+                                className="mt-4 w-full h-[50px] rounded-[15px] border-0 bg-accent text-accent-ink text-base font-extrabold cursor-pointer"
+                            >
+                                {t('demo.setLong')}
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={leave}
-                            className="mt-4 w-full h-[50px] rounded-[15px] border-0 bg-accent text-accent-ink text-base font-extrabold cursor-pointer"
+                            className={`w-full h-[50px] rounded-[15px] border-0 text-base font-extrabold cursor-pointer ${
+                                outside ? 'mt-2 bg-surface-2 text-ink' : 'mt-4 bg-accent text-accent-ink'
+                            }`}
                         >
                             {t('kreni.viewPlan')}
                         </button>
@@ -274,7 +293,7 @@ const KreniView = ({ kreni }) => {
 
                         <p className="mt-4 mb-0 flex items-start gap-1.5 text-xs font-semibold text-ink-3">
                             <Icon name="lock" size={14} />
-                            {t('planner.goNote')}
+                            {t(isDemo ? 'kreni.demoWalk' : 'planner.goNote')}
                         </p>
 
                         <button

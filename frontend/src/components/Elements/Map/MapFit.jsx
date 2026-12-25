@@ -45,6 +45,8 @@ const MapFit = ({ stops }) => {
         const canvas = map.getCanvas();
         map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], {
             padding: clampPadding(useStore.getState().mapInsets, canvas.clientWidth, canvas.clientHeight),
+            // flyTo leaves its padding on the map; adding ours to it would leave no room for the bounds.
+            absolutePadding: true,
             maxZoom: 17,
         });
         // Only a new request should move the camera, not stop-list refreshes.

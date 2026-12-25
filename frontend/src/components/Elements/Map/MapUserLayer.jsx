@@ -12,6 +12,7 @@ const MapUserLayer = ({ stopsById }) => {
     const { t, name } = useLanguage();
     const colors = MAP_COLORS[theme === 'dark' ? 'dark' : 'light'];
     const currentLocation = useStore((state) => state.currentLocation);
+    const isDemo = useStore((state) => state.demoLocation !== null);
     const walkTo = useStore((state) => state.mapView.walkTo);
     const mode = useStore((state) => state.mapView.mode);
     const walkGraph = useStore((state) => state.walkGraph);
@@ -65,8 +66,12 @@ const MapUserLayer = ({ stopsById }) => {
             {hasUser && (
                 <Marker longitude={Number(currentLocation.lng)} latitude={Number(currentLocation.lat)} style={{ pointerEvents: 'none', zIndex: 5 }}>
                     <div className="relative w-6 h-6 flex items-center justify-center">
-                        <div className="map-pulse absolute inset-0 rounded-full bg-accent" />
-                        <div className="relative w-[15px] h-[15px] rounded-full bg-accent border-[3px] border-white" />
+                        <div className={`map-pulse absolute inset-0 rounded-full ${isDemo ? 'bg-notice' : 'bg-accent'}`} />
+                        <div
+                            className={`relative w-[15px] h-[15px] rounded-full border-[3px] ${
+                                isDemo ? 'bg-notice border-notice-ink' : 'bg-accent border-white'
+                            }`}
+                        />
                     </div>
                 </Marker>
             )}

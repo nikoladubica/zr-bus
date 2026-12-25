@@ -16,8 +16,10 @@ const mix = (hex, target, amount) => {
     return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
 };
 
+export const metersPerPixel = (zoom) => METERS_PER_PIXEL_Z0 / 2 ** zoom;
+
 // A real bus is about 3 px long at z14, so it is enlarged until it reaches true size around z17.
-export const busScale = (zoom) => Math.max(1, (MIN_LENGTH_PX * METERS_PER_PIXEL_Z0) / 2 ** zoom / BUS_LENGTH_M);
+export const busScale = (zoom) => Math.max(1, (MIN_LENGTH_PX * metersPerPixel(zoom)) / BUS_LENGTH_M);
 
 const slicesCache = new Map();
 

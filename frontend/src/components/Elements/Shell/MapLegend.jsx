@@ -5,14 +5,14 @@ import { mapView } from '../../../utils/mapView';
 import useLanguage from '../../../hooks/useLanguage';
 import useStore from '../../../store/client/useStore';
 
-const LayerToggle = ({ shown, label, title, onToggle }) => (
+const LayerToggle = ({ shown, label, title, onToggle, className = '' }) => (
     <button
         type="button"
         aria-pressed={shown}
         aria-label={title}
         title={title}
         onClick={onToggle}
-        className={`flex-1 h-8 px-2 flex items-center justify-center gap-1.5 rounded-[9px] border-0 text-[12px] font-bold whitespace-nowrap cursor-pointer ${
+        className={`${className} h-8 px-2 flex items-center justify-center gap-1.5 rounded-[9px] border-0 text-[12px] font-bold whitespace-nowrap cursor-pointer ${
             shown ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink-3'
         }`}
     >
@@ -30,6 +30,8 @@ const MapLegend = () => {
     const linesMuted = useStore((state) => state.linesMuted);
     const toggleLinesMuted = useStore((state) => state.toggleLinesMuted);
     const stopLabelsHidden = useStore((state) => state.stopLabelsHidden);
+    const busesShown = useStore((state) => state.busesShown);
+    const toggleBuses = useStore((state) => state.toggleBuses);
     const toggleStopLabels = useStore((state) => state.toggleStopLabels);
 
     const lines = useMemo(() => {
@@ -76,7 +78,14 @@ const MapLegend = () => {
                     </li>
                 ))}
             </ul>
-            <div className="mt-2.5 flex gap-1.5">
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                <LayerToggle
+                    shown={busesShown}
+                    label={t('legend.buses')}
+                    title={t('legend.busesTitle')}
+                    onToggle={toggleBuses}
+                    className="col-span-2"
+                />
                 <LayerToggle
                     shown={!linesMuted}
                     label={t('legend.lines')}

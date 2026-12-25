@@ -12,7 +12,8 @@ import MapLabels from './MapLabels';
 import MapNetworkLayers, { HIT_LAYER_ID, STOPS_LAYER_ID } from './MapNetworkLayers';
 import MapStopPopup from './MapStopPopup';
 import MapUserLayer from './MapUserLayer';
-import { getHomeStyle, maplibregl, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED, TILES_BOUNDS } from './mapStyles';
+import { getHomeStyle, maplibregl, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED } from './mapStyles';
+import { CITY_BOUNDS } from '../../../utils/cityArea';
 import { buildSampleJourney } from '../../../utils/sampleJourney';
 import { position } from '../../../utils/enums';
 import useMapNetwork from '../../../hooks/useMapNetwork';
@@ -23,6 +24,7 @@ import { useTheme } from '../../../context/ThemeContext.jsx';
 
 const INTERACTIVE_LAYERS = [BUS_LAYER_ID, BUS_HIT_LAYER_ID, STOPS_LAYER_ID, HIT_LAYER_ID];
 const BUS_LAYERS = [BUS_LAYER_ID, BUS_HIT_LAYER_ID];
+const BUS_POPUP_OFFSET_Y = 60;
 const LINE_HOVER_LAYERS = [...BUS_LAYERS, HIT_LAYER_ID];
 
 const Map = ({ onStopClick, onLineClick }) => {
@@ -36,7 +38,8 @@ const Map = ({ onStopClick, onLineClick }) => {
     const fetchStopDepartures = useStore((state) => state.fetchStopDepartures);
     const isLoading = useStore((state) => state.isLoading);
     const error = useStore((state) => state.error);
-    const geoError = useStore((state) => state.geoError);
+    const demoPicking = useStore((state) => state.demoPicking);
+    const setDemoLocation = useStore((state) => state.setDemoLocation);
     const fetchAllLinesLocations = useStore((state) => state.fetchAllLinesLocations);
     const openStopPopup = useStore((state) => state.openStopPopup);
     const closeStopPopup = useStore((state) => state.closeStopPopup);
@@ -81,11 +84,13 @@ const Map = ({ onStopClick, onLineClick }) => {
     const selectedDirection = useStore((state) => state.mapView.selectedDirection);
     const setMapView = useStore((state) => state.setMapView);
     const isDesktop = useMediaQuery('(min-width: 1024px)');
-    const city3d = useStore((state) => state.city3d);
+    const city3d = useStore((state) => state.city3d) && isDesktop;
+    const busesShown = useStore((state) => state.busesShown);
     const selectBus = useStore((state) => state.selectBus);
+    const dismissSimNotice = useStore((state) => state.dismissSimNotice);
     const stopLabelsHidden = useStore((state) => state.stopLabelsHidden);
     const { pathname } = useLocation();
-    const showBuses = isDesktop && city3d && pathname !== '/kreni';
+    const showBuses = busesShown && pathname !== '/kreni';
     const [hoverStopId, setHoverStopId] = useState(null);
     const [hoverLine, setHoverLine] = useState(null);
 
@@ -111,9 +116,18 @@ const Map = ({ onStopClick, onLineClick }) => {
     );
 
     const handleClick = useCallback((event) => {
+        if (demoPicking) {
+            setDemoLocation(event.lngLat.lat, event.lngLat.lng);
+            return;
+        }
         const feature = event.features?.[0];
         if (BUS_LAYERS.includes(feature?.layer?.id)) {
             selectBus(feature.properties.tripId, feature.properties.number);
+            if (!isDesktop) {
+                // The popup says the same as the notice and needs its room between the search bar and the sheet.
+                dismissSimNotice();
+                event.target.easeTo({ center: event.lngLat, offset: [0, BUS_POPUP_OFFSET_Y], padding: useStore.getState().mapInsets });
+            }
             return;
         }
         selectBus(null);
@@ -126,7 +140,7 @@ const Map = ({ onStopClick, onLineClick }) => {
         } else if (isDesktop) {
             closeStopPopup();
         }
-    }, [isDesktop, onStopClick, onLineClick, fetchStopDepartures, openStopPopup, closeStopPopup, selectBus]);
+    }, [demoPicking, setDemoLocation, isDesktop, onStopClick, onLineClick, fetchStopDepartures, openStopPopup, closeStopPopup, selectBus, dismissSimNotice]);
 
     const handleMouseMove = useCallback((event) => {
         const feature = event.features?.[0];
@@ -197,14 +211,14 @@ const Map = ({ onStopClick, onLineClick }) => {
                     zoom: mapZoom,
                 }}
                 mapStyle={getHomeStyle(theme)}
-                maxBounds={TILES_BOUNDS}
+                maxBounds={CITY_BOUNDS}
                 minZoom={11}
                 maxZoom={19}
                 maxPitch={70}
                 style={{ width: '100%', height: '100%' }}
                 attributionControl={false}
                 interactiveLayerIds={INTERACTIVE_LAYERS}
-                cursor={cursor}
+                cursor={demoPicking ? 'crosshair' : cursor}
                 onMouseMove={handleMouseMove}
                 onMouseLeave={handleMouseLeave}
                 onClick={handleClick}
@@ -217,7 +231,7 @@ const Map = ({ onStopClick, onLineClick }) => {
 
                 <MapNetworkLayers network={network} stopsOnLine={lineStops} />
                 <MapJourneyLayer />
-                {showBuses && <MapBusLayer />}
+                {showBuses && <MapBusLayer city3d={city3d} />}
                 {!stopLabelsHidden && <MapLabels hubs={hubs} terminals={lineStops.terminals} />}
                 <MapHoverTips
                     stop={stopsById.get(hoverStopId ?? storeHoverStop) ?? null}
@@ -228,12 +242,6 @@ const Map = ({ onStopClick, onLineClick }) => {
 
                 <MapUserLayer stopsById={stopsById} />
             </MapGL>
-
-            {geoError && (
-                <div role="status" className="absolute bottom-4 right-4 z-[1000] px-3 py-1.5 rounded-full bg-surface border border-hair shadow-pop-sm text-xs font-semibold text-ink-2">
-                    ⚠ {geoError}
-                </div>
-            )}
 
         </div>
     );

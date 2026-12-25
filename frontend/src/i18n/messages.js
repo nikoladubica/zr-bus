@@ -70,6 +70,40 @@ const messages = {
     'sim.nextStop': { lat: 'Sledeća stanica', en: 'Next stop' },
     'sim.lastStop': { lat: 'Poslednja stanica', en: 'Last stop' },
 
+    'sim.simulated': { lat: 'Simulirano po redu vožnje', en: 'Simulated from the timetable' },
+    'sim.noticeTitle': { lat: 'Autobusi na mapi su simulirani.', en: 'The buses on this map are simulated.' },
+    'sim.noticeBody': {
+        lat: 'Kreću se po redu vožnje za radni dan, a ne po stvarnom položaju vozila.',
+        en: 'They follow the weekday timetable, not the real position of the vehicles.',
+    },
+    'sim.noticeNone': {
+        lat: 'Trenutno nijedan ne vozi, prvi polazi u {time}.',
+        en: 'None are running right now, the first one leaves at {time}.',
+    },
+
+    'demo.title': { lat: 'Niste u Zrenjaninu', en: "You're not in Zrenjanin" },
+    'demo.body': {
+        lat: 'ZR Bus radi samo u Zrenjaninu i okolini, pa vašu lokaciju ne prikazujemo. Izaberite probnu lokaciju u gradu i isprobajte sve kao da ste ovde.',
+        en: "ZR Bus only covers Zrenjanin, Serbia and the area around it, so your location isn't shown. Set a demo location in the city and try everything as if you were here.",
+    },
+    'demo.pickOnMap': { lat: 'Izaberi mesto na mapi', en: 'Pick a spot on the map' },
+    'demo.useCenter': { lat: 'Postavi me u centar', en: 'Put me in the centre' },
+    'demo.justLook': { lat: 'Samo razgledam', en: 'Just looking around' },
+    'demo.pickHint': { lat: 'Dodirnite mapu tamo gde želite da budete', en: 'Tap the map where you want to be' },
+    'demo.label': { lat: 'Probna lokacija', en: 'Demo location' },
+    'demo.sub': { lat: 'Mesto koje ste izabrali na mapi', en: 'The spot you picked on the map' },
+    'demo.change': { lat: 'Promeni', en: 'Change' },
+    'demo.remove': { lat: 'Ukloni probnu lokaciju', en: 'Remove demo location' },
+    'demo.outside': { lat: 'Van Zrenjanina ste', en: "You're outside Zrenjanin" },
+    'demo.set': { lat: 'Probna lokacija', en: 'Try a demo location' },
+    'demo.setLong': { lat: 'Postavi probnu lokaciju', en: 'Set a demo location' },
+
+    'geo.denied': { lat: 'Lokacija nije dozvoljena', en: 'Location is blocked' },
+    'geo.unavailable': { lat: 'Lokacija nije dostupna', en: 'Location is unavailable' },
+    'geo.timeout': { lat: 'Lokacija nije pronađena', en: 'Location not found' },
+
+    'legend.buses': { lat: 'Autobusi', en: 'Buses' },
+    'legend.busesTitle': { lat: 'Simulirani autobusi na mapi', en: 'Simulated buses on the map' },
     'legend.lines': { lat: 'Linije', en: 'Lines' },
     'legend.linesTitle': { lat: 'Linije na mapi', en: 'Lines on the map' },
     'legend.labels': { lat: 'Nazivi', en: 'Names' },
@@ -105,6 +139,7 @@ const messages = {
     'saved.save': { lat: 'Sačuvaj', en: 'Save' },
     'saved.myLocation': { lat: 'Moja trenutna lokacija', en: 'My current location' },
     'saved.locating': { lat: 'Tražim lokaciju...', en: 'Finding your location...' },
+    'saved.locOutside': { lat: 'Niste u Zrenjaninu. Unesite adresu ili izaberite stanicu.', en: "You're outside Zrenjanin. Enter an address or pick a stop instead." },
     'saved.locUnavailable': { lat: 'Lokacija nije dostupna. Unesite adresu ili izaberite stanicu.', en: 'Location is unavailable. Enter an address or pick a stop instead.' },
     'saved.searchStop': { lat: 'Pretražite stanicu', en: 'Search for a stop' },
     'saved.searchPlace': { lat: 'Adresa ili stanica, npr. Pupinova 5', en: 'Address or stop, e.g. Pupinova 5' },
@@ -170,8 +205,8 @@ const messages = {
         en: 'Turn on location so we can find the nearest stop',
     },
     'home.locOutside': {
-        lat: 'Izgleda da niste u Zrenjaninu. Izaberite stanicu da vidite polaske.',
-        en: 'You seem to be outside Zrenjanin. Pick a stop to see its departures.',
+        lat: 'Izgleda da niste u Zrenjaninu. Postavite probnu lokaciju ili izaberite stanicu da vidite polaske.',
+        en: 'You seem to be outside Zrenjanin. Set a demo location or pick a stop to see its departures.',
     },
     'home.locRetry': { lat: 'Pokušaj ponovo', en: 'Try again' },
     'home.pickStop': { lat: 'Izaberite stanicu', en: 'Pick a stop' },
@@ -414,6 +449,12 @@ const messages = {
         lat: 'Ovaj uređaj ne daje lokaciju. Možete da pogledate plan bez praćenja.',
         en: 'This device does not provide location. You can still view the plan without tracking.',
     },
+    'kreni.outsideTitle': { lat: 'Niste u Zrenjaninu', en: "You're not in Zrenjanin" },
+    'kreni.outsideBody': {
+        lat: 'Šetnju do stanice pratimo samo u gradu. Postavite probnu lokaciju da vidite kako to izgleda.',
+        en: 'We only track the walk to the stop inside the city. Set a demo location to see how it works.',
+    },
+    'kreni.demoWalk': { lat: 'Probna šetnja od vaše probne lokacije', en: 'Demo walk from your demo location' },
     'kreni.viewPlan': { lat: 'Prikaži plan', en: 'View plan' },
     'kreni.recenter': { lat: 'Prati me na mapi', en: 'Follow me on the map' },
     'kreni.mapLabel': { lat: 'Mapa šetnje do stanice', en: 'Map of your walk to the stop' },
@@ -450,6 +491,10 @@ const messages = {
     'planner.locationNeeded': {
         lat: 'Vaša lokacija nije dostupna. Izaberite polaznu stanicu.',
         en: 'Your location is not available. Pick a starting stop.',
+    },
+    'planner.locationOutside': {
+        lat: 'Niste u Zrenjaninu. Izaberite polazište ili postavite probnu lokaciju.',
+        en: "You're outside Zrenjanin. Pick a starting point or set a demo location.",
     },
     'planner.pickStart': { lat: 'Izaberite polazište', en: 'Pick a starting point' },
     'planner.allowLocation': { lat: 'Uključi lokaciju', en: 'Turn on location' },
