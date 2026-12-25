@@ -12,6 +12,33 @@
     </script>
 
     <meta charset="UTF-8" />
+    <!-- Inline on purpose: it must work when the app's own scripts are the ones that fail to load. -->
+    <script>
+      (function () {
+        var KEY = 'zrbus_reloads';
+        var DELAYS = [0, 5000, 15000];
+        var pending = false;
+        window.zrbusReload = function () {
+          if (pending) return true;
+          var state = { n: 0, t: 0 };
+          try {
+            state = JSON.parse(sessionStorage.getItem(KEY)) || state;
+            if (Date.now() - state.t > 300000) state.n = 0;
+            if (state.n >= DELAYS.length) return false;
+            sessionStorage.setItem(KEY, JSON.stringify({ n: state.n + 1, t: Date.now() }));
+          } catch (e) {
+            return false;
+          }
+          pending = true;
+          setTimeout(function () { location.reload(); }, DELAYS[state.n]);
+          return true;
+        };
+        window.addEventListener('error', function (event) {
+          var el = event.target;
+          if (el && el.tagName === 'SCRIPT' && el.src.indexOf(location.origin + '/assets/') === 0) window.zrbusReload();
+        }, true);
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
@@ -59,7 +86,7 @@
       "url": "https://zrbus.ddns.net/",
       "logo": "https://zrbus.ddns.net/android-chrome-512x512.png",
       "areaServed": { "@type": "City", "name": "Zrenjanin" },
-      "description": "Gradski prevoz Zrenjanin — interaktivna mapa linija, stanica i redova vožnje."
+      "description": "Gradski prevoz Zrenjanin - interaktivna mapa linija, stanica i redova vožnje."
     }
     </script>
 

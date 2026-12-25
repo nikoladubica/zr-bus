@@ -5,7 +5,8 @@ import { layers, namedFlavor } from '@protomaps/basemaps';
 
 // maplibre-gl resolves its worker relative to import.meta.url, which bundlers don't emit.
 maplibregl.setWorkerUrl(workerUrl);
-maplibregl.addProtocol('pmtiles', new Protocol().tile);
+const pmtiles = new Protocol();
+maplibregl.addProtocol('pmtiles', pmtiles.tile);
 
 // Passed as `mapLib` so react-map-gl renders with this configured instance, not its own copy.
 export { maplibregl };
@@ -15,12 +16,25 @@ export const ORBIT_ROTATE_SPEED = 0.4;
 export const ORBIT_PITCH_SPEED = -0.25;
 
 // Must match the bbox the .pmtiles file was extracted with (see public/tiles/README.md).
-export const TILES_BOUNDS = [[20.28, 45.28], [20.50, 45.46]];
+// Centred on the city: at the lowest zoom maxBounds pins the camera to the middle of this box.
+export const TILES_BOUNDS = [[19.94, 45.05], [20.84, 45.71]];
+// Any lower and a phone screen spans the whole box, which locks the city behind the bottom sheet.
+export const MIN_ZOOM = 10;
 
 const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
 const PROTOMAPS_ATTRIBUTION = `<a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a> ${OSM_ATTRIBUTION}`;
 
-const ASSETS = 'https://protomaps.github.io/basemaps-assets';
+// Copied into public/map-assets: MapLibre holds a tile back until its label fonts arrive, so a slow third-party host blanks the map.
+const ASSETS = `${typeof window === 'undefined' ? '' : window.location.origin}/map-assets`;
+
+export const BASEMAP_SOURCE_ID = 'protomaps';
+const BASEMAP_URL = 'pmtiles:///tiles/zrenjanin.pmtiles';
+
+// pmtiles remembers a failed first request forever and MapLibre never retries a failed source, so both need a fresh start.
+export const reloadBasemap = (map) => {
+    pmtiles.tiles.clear();
+    map.getSource(BASEMAP_SOURCE_ID)?.setUrl(BASEMAP_URL);
+};
 
 export const MAP_COLORS = {
     light: { surface: '#ffffff', ink: '#0e1726', ink3: '#5f697d', accent: '#2f5bff', casing: '#ffffff' },
@@ -103,7 +117,7 @@ const vectorStyle = (theme) => {
         sources: {
             protomaps: {
                 type: 'vector',
-                url: 'pmtiles:///tiles/zrenjanin.pmtiles',
+                url: BASEMAP_URL,
                 attribution: PROTOMAPS_ATTRIBUTION,
             },
         },

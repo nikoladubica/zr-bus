@@ -1,7 +1,7 @@
-import { Card } from '../../UI';
+import { Card, Icon } from '../../UI';
 import useLanguage from '../../../hooks/useLanguage';
 
-const LocationPrompt = ({ state, stops, value, onPick, onRetry }) => {
+const LocationPrompt = ({ state, stops, value, onPick, onRetry, onDemo }) => {
     const { t, name } = useLanguage();
 
     const message = {
@@ -26,6 +26,18 @@ const LocationPrompt = ({ state, stops, value, onPick, onRetry }) => {
                     className="h-11 border-0 rounded-control bg-accent text-accent-ink font-extrabold text-[15px] cursor-pointer"
                 >
                     {t('home.locRetry')}
+                </button>
+            )}
+            {state !== 'pending' && (
+                <button
+                    type="button"
+                    onClick={onDemo}
+                    className={`h-11 flex items-center justify-center gap-2 border-0 rounded-control font-extrabold text-[15px] cursor-pointer ${
+                        state === 'denied' ? 'bg-surface-2 text-ink' : 'bg-accent text-accent-ink'
+                    }`}
+                >
+                    <Icon name="pin" size={18} />
+                    {t('demo.setLong')}
                 </button>
             )}
             <label className="flex flex-col gap-1.5">

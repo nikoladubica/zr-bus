@@ -22,7 +22,7 @@ export default defineConfig({
         "favicon-32x32.png",
       ],
       manifest: {
-        name: "ZR Bus — Gradski prevoz Zrenjanin",
+        name: "ZR Bus - Gradski prevoz Zrenjanin",
         short_name: "ZR Bus",
         description: "Linije, stanice i polasci gradskog prevoza u Zrenjaninu",
         theme_color: "#0f172a",
@@ -53,7 +53,7 @@ export default defineConfig({
       injectManifest: {
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2}'],
         // Map tiles are read with HTTP range requests; precaching would download the whole file on install.
-        globIgnores: ['**/node_modules/**/*', 'tiles/**'],
+        globIgnores: ['**/node_modules/**/*', 'tiles/**', 'map-assets/**'],
       },
       devOptions: {
         enabled: true,

@@ -194,7 +194,7 @@ const main = async () => {
 
     const data = {
         v: 1,
-        source: 'RGZ Adresni registar — data.gov.rs/sr/datasets/adresni-registar (Licenca za otvorene podatke Republike Srbije 1.0)',
+        source: 'RGZ Adresni registar - data.gov.rs/sr/datasets/adresni-registar (Licenca za otvorene podatke Republike Srbije 1.0)',
         generated: new Date().toISOString().slice(0, 10),
         // street: [rgzStreetId, latinName, cyrillicName, placeIndex, "num|num|…", [dLat, dLng, …] in 1e-5° deltas]
         places: placeKeys.map((key) => [places.get(key).lat, places.get(key).cyr]),

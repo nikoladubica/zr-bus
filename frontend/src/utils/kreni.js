@@ -10,6 +10,7 @@ export const STILL_PACE = 15;
 export const OK_MARGIN_MIN = 2;
 export const LATE_MARGIN_MIN = -1;
 export const LATE_HOLD_MS = 30000;
+export const DEPARTED_AFTER_MIN = 1;
 
 const EMA_ALPHA = 0.3;
 const WINDOW_MIN_MS = 20000;
@@ -57,14 +58,12 @@ export const assess = ({ position, stop, pace, depMin, nowMin }) => {
     const untilDep = depMin - nowMin;
     const margin = untilDep - etaMin;
     const required = untilDep > 0 ? remaining / untilDep : Infinity;
-    return { straight, remaining, etaMin, untilDep, margin, required, arrived: straight <= ARRIVED_M };
+    // Measured pace drops at every crossing, so only a gap that normal walking cannot close counts as late.
+    const late = untilDep - remaining / Math.max(pace, WALK_M_PER_MIN) < LATE_MARGIN_MIN;
+    return { straight, remaining, etaMin, untilDep, margin, required, late, arrived: straight <= ARRIVED_M };
 };
 
-export const statusOf = (margin) => {
-    if (margin >= OK_MARGIN_MIN) return 'ok';
-    if (margin >= 0) return 'hurry';
-    return 'late';
-};
+export const statusOf = (margin) => (margin >= OK_MARGIN_MIN ? 'ok' : 'hurry');
 
 export const nextRunAfter = (timetable, { lineId, stopId, fromIdx }, depMin) => {
     const entries = timetable?.lines?.[lineId];
@@ -104,6 +103,35 @@ export const kreniFromDeparture = (departure, stopsById) => {
         fromIdx: null,
         dest: dest ? { lat_name: dest.lat_name, cyr_name: dest.cyr_name } : null,
         replan: null,
+    };
+};
+
+// Walks along `path` ([[lng, lat], …]) at a steady pace, in the shape of the Geolocation API.
+export const createDemoWalk = (path, { paceMPerMin = WALK_M_PER_MIN, accuracy = 8 } = {}) => {
+    const startedAt = Date.now();
+    const points = path.map(([lng, lat]) => ({ lat, lng }));
+
+    const pointAt = (walked) => {
+        let left = walked;
+        for (let i = 1; i < points.length; i += 1) {
+            const [from, to] = [points[i - 1], points[i]];
+            const length = metersBetween(from, to);
+            if (left < length) {
+                const share = left / length;
+                return { lat: from.lat + (to.lat - from.lat) * share, lng: from.lng + (to.lng - from.lng) * share };
+            }
+            left -= length;
+        }
+        return points[points.length - 1];
+    };
+
+    return (emit) => {
+        const step = () => {
+            const { lat, lng } = pointAt((paceMPerMin * (Date.now() - startedAt)) / 60000);
+            emit({ coords: { latitude: lat, longitude: lng, accuracy, speed: null }, timestamp: Date.now() });
+        };
+        const timer = setInterval(step, 1000);
+        return () => clearInterval(timer);
     };
 };
 

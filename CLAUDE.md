@@ -1,4 +1,4 @@
-# ZR-Bus — CLAUDE.md
+# ZR-Bus - CLAUDE.md
 
 ## Project Overview
 
@@ -77,10 +77,12 @@ Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_As
 
 One store (`store/client/useStore.js`) built from slices; always select with individual selectors.
 
-- `createLineSlice` — `data` (route geometry per line), `allLinesLocations` (stops per line), `timetables` / `timetableStatus` / `fetchTimetable(day)`, `getPlanner(day)`, `currentLocation`, `selectedStopId`, `stopPopup`, `favourites`, `kreni`, `sheetSnap`, `mapInsets`, `mapCenter` / `mapZoom` / `mapIs3d` (camera tilt only) / `city3d` (3D grad: buses and simulation bar)
-- `mapView` (in `createLineSlice`) — `mode` (network|nearby|line|journey), `highlightLine`, `selectedLine`, `selectedDirection`, `selectedStop`, `hoverStop`, `journey`, `walkTo`; plus `mapFit` / `requestMapFit`
-- `createPlacesSlice` — saved places (`places`, `setPlace`, `removePlace`, `reorderPlaces`), persisted in localStorage `zrbus_places`
+- `createLineSlice` - `data` (route geometry per line), `allLinesLocations` (stops per line), `timetables` / `timetableStatus` / `fetchTimetable(day)`, `getPlanner(day)`, `selectedStopId`, `stopPopup`, `favourites`, `kreni`, `sheetSnap`, `mapInsets`, `mapCenter` / `mapZoom` / `mapIs3d` (camera tilt only) / `busesShown` (simulated buses on the map, on by default, localStorage `zrbus_buses_shown`) / `city3d` (3D grad: tilt plus the time and speed bar)
+- `createLocationSlice` - `currentLocation` (null unless inside `CITY_BOUNDS` from `utils/cityArea.js`; a position elsewhere only sets `locationOutside`), `geoError` (translation key), `demoLocation` (a mock position for visitors outside the city, kept in sessionStorage; it replaces GPS until removed, and Kreni walks from it), `demoPicking`, `locationPrompt`. Never read `navigator.geolocation` without checking `isInCityArea`.
+- `mapView` (in `createLineSlice`) - `mode` (network|nearby|line|journey), `highlightLine`, `selectedLine`, `selectedDirection`, `selectedStop`, `hoverStop`, `journey`, `walkTo`; plus `mapFit` / `requestMapFit`
+- `createPlacesSlice` - saved places (`places`, `setPlace`, `removePlace`, `reorderPlaces`), persisted in localStorage `zrbus_places`
 - Planner state lives in the URL (`/planer?from=…&to=…&at=…&mode=arr`, see `utils/plannerUrl.js`); the engine is `utils/planner/` (`createPlanner(...).plan(from, to, {at, mode})`)
+- Links that set one end of a trip from a stop or search use `hooks/usePlanLink.js`: it keeps the other end (from the URL, or `lastPlan` for 30 min off the planner) and makes the chosen field flash
 
 ## i18n
 
@@ -88,7 +90,7 @@ One store (`store/client/useStore.js`) built from slices; always select with ind
 
 ## Map
 
-MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps style, `Map/mapStyles.js`), light and dark. Default center: `45.38°N, 20.39°E`. Screens never touch map layers directly: they use the overlay API in `utils/mapView.js` (`mapView.set(patch)`, `.get()`, `.reset()`, `.fit('core'|'all'|'journey'|bbox)`), which writes the store `mapView` that `Map/` layers render. Camera padding comes from `mapInsets` (sheet or panel size). Camera animation is skipped under `prefers-reduced-motion` (do not pass `essential: true`). While "3D grad" (`city3d`) is on, on desktop, `Map/MapBusLayer.jsx` draws buses driven by `utils/simulation/` (always the weekday timetable, not live data); it writes positions straight to the map source each frame, never to React or Zustand. The simulated time lives in `simClock` (`utils/simulation/clock.js`), which knows nothing about buses. Leaflet remains only in the admin pages (Admin, SurveyCapture, SurveyReview).
+MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps style, `Map/mapStyles.js`), light and dark. Default center: `45.38°N, 20.39°E`. The camera is limited to `TILES_BOUNDS` (`Map/mapStyles.js`, must match the PMTiles bbox), which is wider than `CITY_BOUNDS` (who counts as being in the city). Label fonts and sprites are self-hosted in `public/map-assets/`. Failed data, tiles, the map chunk or a lost WebGL context are retried (`hooks/useRetry.js`, `Map/loadMap.js`, `Map/MapContextGuard.jsx`); never replace the map with an error screen while a retry can still fix it. Screens never touch map layers directly: they use the overlay API in `utils/mapView.js` (`mapView.set(patch)`, `.get()`, `.reset()`, `.fit('core'|'all'|'journey'|bbox)`), which writes the store `mapView` that `Map/` layers render. Camera padding comes from `mapInsets` (sheet or panel size). Camera animation is skipped under `prefers-reduced-motion` (do not pass `essential: true`). While `busesShown` is on (desktop and mobile, not in Kreni), `Map/MapBusLayer.jsx` draws buses driven by `utils/simulation/` (always the weekday timetable, not live data; `Shell/SimulationNotice.jsx` says so) in real time. "3D grad" (`city3d`, desktop) tilts the map and adds the bar that changes time and speed; leaving it returns to real time. The layer writes positions straight to the map source each frame, never to React or Zustand. The simulated time lives in `simClock` (`utils/simulation/clock.js`), which knows nothing about buses. Leaflet remains only in the admin pages (Admin, SurveyCapture, SurveyReview).
 
 ## Accessibility and SEO
 
@@ -103,13 +105,13 @@ MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps sty
 - Guide fares section is a placeholder.
 - Departure reminders only work reliably while the app is open (no server push).
 
-## Deployment — Required Environment Variables
+## Deployment - Required Environment Variables
 
 Before building or deploying, copy each package's `.env.example` to `.env` and fill in real values. **Never commit `.env` files.**
 
-**`backend/.env`** — `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.nikolacucukovic.com`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator — `POST /lines-routes/generate`).
+**`backend/.env`** - `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.nikolacucukovic.com`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator - `POST /lines-routes/generate`).
 
-**`frontend/.env`** — `VITE_API_URL` (backend origin including the `/api` prefix, e.g. `https://zrbus.nikolacucukovic.com/api`). Set at Vite build time; drives the API base URL, the PWA service-worker cache pattern and the SSG data fetches. `VITE_SITE_URL` sets canonical and sitemap URLs.
+**`frontend/.env`** - `VITE_API_URL` (backend origin including the `/api` prefix, e.g. `https://zrbus.nikolacucukovic.com/api`). Set at Vite build time; drives the API base URL, the PWA service-worker cache pattern and the SSG data fetches. `VITE_SITE_URL` sets canonical and sitemap URLs.
 
 ## Coding Conventions
 

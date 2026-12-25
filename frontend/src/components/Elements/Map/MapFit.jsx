@@ -6,6 +6,8 @@ import useStore from '../../../store/client/useStore';
 
 const MARGIN = 40;
 const MIN_VISIBLE = 80;
+// People can zoom out further by hand, but framing on its own must not shrink the city that much.
+const FIT_MIN_ZOOM = 11;
 
 const clampPadding = (insets, width, height) => {
     const padding = {
@@ -43,10 +45,13 @@ const MapFit = ({ stops }) => {
         if (!bbox) return;
 
         const canvas = map.getCanvas();
-        map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], {
+        const camera = map.cameraForBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], {
             padding: clampPadding(useStore.getState().mapInsets, canvas.clientWidth, canvas.clientHeight),
+            // flyTo leaves its padding on the map; adding ours to it would leave no room for the bounds.
+            absolutePadding: true,
             maxZoom: 17,
         });
+        if (camera) map.flyTo({ ...camera, zoom: Math.max(camera.zoom, FIT_MIN_ZOOM) });
         // Only a new request should move the camera, not stop-list refreshes.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [mapFit?.seq, mapRef]);

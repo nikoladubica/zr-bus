@@ -9,6 +9,7 @@ import useKeyPlaces from '../../../hooks/useKeyPlaces';
 import useLanguage from '../../../hooks/useLanguage';
 import useLineSummaries from '../../../hooks/useLineSummaries';
 import useMapNetwork from '../../../hooks/useMapNetwork';
+import usePlanLink from '../../../hooks/usePlanLink';
 import useStore from '../../../store/client/useStore';
 
 const MAX_PER_GROUP = 5;
@@ -16,6 +17,7 @@ const MAX_PER_GROUP = 5;
 const TopBarSearch = ({ inputRef }) => {
     const { t, name, lang } = useLanguage();
     const navigate = useNavigate();
+    const { planLink, hasStart } = usePlanLink();
     const { stops, colors } = useMapNetwork();
     const summaries = useLineSummaries();
     const places = useKeyPlaces();
@@ -70,9 +72,8 @@ const TopBarSearch = ({ inputRef }) => {
     const pick = (item) => {
         if (item.type === 'line') navigate(`/linije/${item.line.number}`);
         else if (item.type === 'address') {
-            const to = encodeURIComponent(item.param);
-            if (currentLocation?.lat != null) navigate(`/planer?from=me&to=${to}`);
-            else navigate(`/planer?to=${to}`, { state: { focusField: 'from' } });
+            const { to, state } = planLink('to', item.param);
+            navigate(to, { state: hasStart || currentLocation?.lat != null ? state : { focusField: 'from' } });
         } else openStopPopup(item.type === 'place' ? item.place.stop.id : item.stop.id);
         setOpen(false);
         setQuery('');

@@ -15,7 +15,7 @@ const DAY_TYPES = ['workday', 'saturday', 'sunday'];
 
 const destLabel = (name, direction) => {
     if (!name) return '';
-    const parts = name.split(/\s*[–—-]\s*/);
+    const parts = name.split(/\s*[–\u2014-]\s*/);
     if (parts.length < 2) return name;
     return direction === 'A' ? parts[parts.length - 1].trim() : parts[0].trim();
 };
@@ -53,14 +53,14 @@ const buildItemListJsonLd = (data, rawLines) => {
         items = rawLines.map((line, idx) => ({
             '@type': 'ListItem',
             position: idx + 1,
-            name: `Linija ${line?.number} — ${line?.lat_name ?? ''}`,
+            name: `Linija ${line?.number} - ${line?.lat_name ?? ''}`,
             url: `${SITE_URL}/red-voznje/${line?.id}`,
         }));
     } else {
         items = data.flatMap((group) => group).map((line, idx) => ({
             '@type': 'ListItem',
             position: idx + 1,
-            name: `Linija ${line?.number} — ${line?.lat_name ?? ''}`,
+            name: `Linija ${line?.number} - ${line?.lat_name ?? ''}`,
             url: `${SITE_URL}/red-voznje/${line?.line_id}`,
         }));
     }
@@ -83,7 +83,7 @@ const buildLineJsonLd = (line, stops, siteUrl) => [
             {
                 '@type': 'ListItem',
                 position: 3,
-                name: `Linija ${line?.number ?? ''} — ${line?.lat_name ?? ''}`,
+                name: `Linija ${line?.number ?? ''} - ${line?.lat_name ?? ''}`,
                 item: `${siteUrl}/red-voznje/${line?.id ?? ''}`,
             },
         ],
@@ -91,7 +91,7 @@ const buildLineJsonLd = (line, stops, siteUrl) => [
     {
         '@context': 'https://schema.org',
         '@type': 'ItemList',
-        name: `Stanice — Linija ${line?.number ?? ''}`,
+        name: `Stanice - Linija ${line?.number ?? ''}`,
         itemListElement: stops.map((stop, idx) => ({
             '@type': 'ListItem',
             position: idx + 1,
@@ -206,11 +206,11 @@ const Timetable = () => {
     const lineIdForMeta = activeLine?.line_id ?? activeLine?.id ?? lineId;
 
     const pageTitle = activeLine
-        ? `Linija ${activeLine.number} ${activeLine.lat_name ?? ''} — red vožnje i stanice | ZR Bus`
-        : 'Red vožnje Zrenjanin — sve autobuske linije | ZR Bus';
+        ? `Linija ${activeLine.number} ${activeLine.lat_name ?? ''} - red vožnje i stanice | ZR Bus`
+        : 'Red vožnje Zrenjanin - sve autobuske linije | ZR Bus';
 
     const pageDesc = activeLine
-        ? `Red vožnje za liniju ${activeLine.number} u Zrenjaninu — stanice, polasci i smerovi A/B.`
+        ? `Red vožnje za liniju ${activeLine.number} u Zrenjaninu - stanice, polasci i smerovi A/B.`
         : 'Red vožnje za sve gradske autobuske linije u Zrenjaninu (NetBus).';
 
     const canonicalPath = activeLine ? `/red-voznje/${lineIdForMeta}` : '/red-voznje';
@@ -407,7 +407,7 @@ const Timetable = () => {
                                             {idx + 1}. {name(entry.locations)}
                                         </p>
                                         <p className="m-0 mt-0.5 text-[13px] leading-[1.6] text-ink-2 tnum">
-                                            {times.length > 0 ? times.join(' · ') : '—'}
+                                            {times.length > 0 ? times.join(' · ') : '-'}
                                         </p>
                                     </li>
                                 );

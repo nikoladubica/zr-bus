@@ -73,7 +73,7 @@ const MapBusPopup = ({ simulation, popupRef }) => {
                 </span>
                 <span className="text-[15px] font-extrabold tnum">{clockLabel(current.arr)}</span>
             </div>
-            <p className="mt-2 mb-0 text-[11.5px] font-medium text-ink-3">{t('home.scheduled')}</p>
+            <p className="mt-2 mb-0 text-[11.5px] font-medium text-ink-3">{t('sim.simulated')}</p>
         </Popup>
     );
 };

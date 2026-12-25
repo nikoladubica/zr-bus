@@ -17,14 +17,14 @@ const SITE_URL = import.meta.env.VITE_SITE_URL ?? 'https://zrbus.ddns.net';
 const CORRIDORS = {
     'novi-sad-zrenjanin': {
         from: 'novi-sad', to: 'zrenjanin',
-        title: 'Autobus Novi Sad — Zrenjanin: red vožnje i cene | ZR Bus',
+        title: 'Autobus Novi Sad - Zrenjanin: red vožnje i cene | ZR Bus',
         description: 'Red vožnje autobusa Novi Sad – Zrenjanin: polasci, prevoznik i cena karte.',
         canonical: '/autobus/novi-sad-zrenjanin',
         fromLabel: 'Novi Sad', toLabel: 'Zrenjanin',
     },
     'zrenjanin-novi-sad': {
         from: 'zrenjanin', to: 'novi-sad',
-        title: 'Autobus Zrenjanin — Novi Sad: red vožnje i cene | ZR Bus',
+        title: 'Autobus Zrenjanin - Novi Sad: red vožnje i cene | ZR Bus',
         description: 'Red vožnje autobusa Zrenjanin – Novi Sad: polasci, prevoznik i cena karte.',
         canonical: '/autobus/zrenjanin-novi-sad',
         fromLabel: 'Zrenjanin', toLabel: 'Novi Sad',
@@ -32,14 +32,14 @@ const CORRIDORS = {
     },
     'beograd-zrenjanin': {
         from: 'beograd', to: 'zrenjanin',
-        title: 'Autobus Beograd — Zrenjanin: red vožnje i cene | ZR Bus',
+        title: 'Autobus Beograd - Zrenjanin: red vožnje i cene | ZR Bus',
         description: 'Red vožnje autobusa Beograd – Zrenjanin: polasci, prevoznik i cena karte.',
         canonical: '/autobus/beograd-zrenjanin',
         fromLabel: 'Beograd', toLabel: 'Zrenjanin',
     },
     'kikinda-zrenjanin': {
         from: 'kikinda', to: 'zrenjanin',
-        title: 'Autobus Kikinda — Zrenjanin: red vožnje i cene | ZR Bus',
+        title: 'Autobus Kikinda - Zrenjanin: red vožnje i cene | ZR Bus',
         description: 'Red vožnje autobusa Kikinda – Zrenjanin: polasci, prevoznik i cena karte.',
         canonical: '/autobus/kikinda-zrenjanin',
         fromLabel: 'Kikinda', toLabel: 'Zrenjanin',
@@ -48,7 +48,7 @@ const CORRIDORS = {
 
 const destLabel = (name, direction) => {
     if (!name) return '';
-    const parts = name.split(/\s*[–—-]\s*/);
+    const parts = name.split(/\s*[–\u2014-]\s*/);
     if (parts.length < 2) return name;
     return direction === 'A' ? parts[parts.length - 1].trim() : parts[0].trim();
 };
@@ -247,7 +247,7 @@ const InterCityRoute = ({ corridor }) => {
                                             ))}
                                         </div>
                                     ) : (
-                                        <p className="m-0 mt-1 pl-7 text-[13px] text-ink-3">—</p>
+                                        <p className="m-0 mt-1 pl-7 text-[13px] text-ink-3">-</p>
                                     )}
                                 </li>
                             );

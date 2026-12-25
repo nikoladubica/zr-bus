@@ -7,15 +7,16 @@ import useLanguage from '../../../hooks/useLanguage';
 import useTimetable from '../../../hooks/useTimetable';
 import useWalkTracker from '../../../hooks/useWalkTracker';
 import { clockLabel } from '../../../utils/departures';
-import { assess, LATE_HOLD_MS, LATE_MARGIN_MIN, nextRunAfter, statusOf } from '../../../utils/kreni';
+import { assess, DEPARTED_AFTER_MIN, LATE_HOLD_MS, nextRunAfter, statusOf } from '../../../utils/kreni';
 import { bboxOf } from '../../../utils/mapGeometry';
 import { mapView } from '../../../utils/mapView';
 import { belgradeDayType, belgradeMinuteOfDay } from '../../../utils/planner';
 import useStore from '../../../store/client/useStore';
 
 const FOLLOW_EVERY_MS = 5000;
-const VIBRATION = { ok: [60], hurry: [80, 60, 80], late: [200, 80, 200], arrived: [120], missed: [300] };
-const TONE = { ok: 'text-ok', hurry: 'text-soon', late: 'text-bad', arrived: 'text-ok', missed: 'text-bad', locating: 'text-ink-2' };
+const VIBRATION = { ok: [60], hurry: [80, 60, 80], arrived: [120], departed: [300] };
+const LATE_VIBRATION = [200, 80, 200];
+const TONE = { ok: 'text-ok', hurry: 'text-soon', arrived: 'text-ok', departed: 'text-soon', locating: 'text-ink-2' };
 
 const useTick = (intervalMs) => {
     const [now, setNow] = useState(() => new Date());
@@ -32,6 +33,8 @@ const KreniView = ({ kreni }) => {
     const location = useLocation();
     const { default: mapRef } = useMap();
     const setKreni = useStore((state) => state.setKreni);
+    const openLocationPrompt = useStore((state) => state.openLocationPrompt);
+    const isDemo = useStore((state) => state.demoLocation !== null);
     const setMapInsets = useStore((state) => state.setMapInsets);
 
     const now = useTick(1000);
@@ -40,8 +43,10 @@ const KreniView = ({ kreni }) => {
     const { timetable } = useTimetable(day);
 
     const [depOverride, setDepOverride] = useState(null);
-    const [phase, setPhase] = useState('walking');
+    const [arrived, setArrived] = useState(false);
+    const [departed, setDeparted] = useState(false);
     const [lateSince, setLateSince] = useState(null);
+    const [lateDismissed, setLateDismissed] = useState(false);
     const [following, setFollowing] = useState(true);
     const [notice, setNotice] = useState(null);
     const [cardHeight, setCardHeight] = useState(0);
@@ -51,7 +56,10 @@ const KreniView = ({ kreni }) => {
     const { stop } = kreni;
     const dep = depOverride ?? kreni.dep;
 
-    const onResume = useCallback(() => setNotice(t('kreni.resumed')), [t]);
+    const onResume = useCallback(() => {
+        setLateSince(null);
+        setNotice(t('kreni.resumed'));
+    }, [t]);
     const tracker = useWalkTracker({ stop, onResume });
     const { position } = tracker;
 
@@ -60,17 +68,20 @@ const KreniView = ({ kreni }) => {
         [position, stop, tracker.pace, dep, nowMin],
     );
 
-    if (phase === 'walking' && a) {
-        if (a.arrived) setPhase('arrived');
-        else if (nowMin >= dep) setPhase('missed');
-        else if (a.margin < LATE_MARGIN_MIN) {
-            if (lateSince == null) setLateSince(now.getTime());
-            else if (now.getTime() - lateSince >= LATE_HOLD_MS) setPhase('missed');
-        } else if (lateSince != null) setLateSince(null);
-    }
-    if (phase === 'walking' && !a && nowMin >= dep) setPhase('missed');
+    if (!arrived && a?.arrived) setArrived(true);
+    if (!departed && nowMin >= dep + DEPARTED_AFTER_MIN) setDeparted(true);
 
-    const statusKey = phase === 'walking' ? (a ? statusOf(a.margin) : 'locating') : phase;
+    // With a weak signal the position is old while the clock keeps running, so it says nothing about being late.
+    const late = !arrived && !departed && !tracker.weak && Boolean(a?.late);
+    if (late && lateSince == null) setLateSince(now.getTime());
+    if (!late && lateSince != null) setLateSince(null);
+    const mayMiss = late && lateSince != null && now.getTime() - lateSince >= LATE_HOLD_MS;
+
+    let statusKey = 'locating';
+    if (arrived) statusKey = 'arrived';
+    else if (departed) statusKey = 'departed';
+    else if (a) statusKey = statusOf(a.margin);
+
     const firstStatus = useRef(true);
     useEffect(() => {
         if (firstStatus.current) {
@@ -79,6 +90,11 @@ const KreniView = ({ kreni }) => {
         }
         navigator.vibrate?.(VIBRATION[statusKey] ?? 0);
     }, [statusKey]);
+
+    const showMayMiss = mayMiss && !lateDismissed;
+    useEffect(() => {
+        if (showMayMiss) navigator.vibrate?.(LATE_VIBRATION);
+    }, [showMayMiss]);
 
     useEffect(() => {
         if (!notice) return undefined;
@@ -140,26 +156,40 @@ const KreniView = ({ kreni }) => {
         else navigate('/', { replace: true });
     };
 
+    const setDemo = () => {
+        leave();
+        openLocationPrompt();
+    };
+
     const replan = () => {
         const target = kreni.replan ?? '/planer';
         setKreni(null);
         navigate(target, { replace: true, state: kreni.replan ? null : { focusField: 'to' } });
     };
 
+    const nextFrom = Math.max(dep, Math.floor(nowMin));
     const next = useMemo(
-        () => (phase === 'missed' ? nextRunAfter(timetable, { lineId: kreni.lineId, stopId: stop.id, fromIdx: kreni.fromIdx }, dep) : null),
-        [phase, timetable, kreni, stop.id, dep],
+        () => (departed ? nextRunAfter(timetable, { lineId: kreni.lineId, stopId: stop.id, fromIdx: kreni.fromIdx }, nextFrom) : null),
+        [departed, timetable, kreni, stop.id, nextFrom],
     );
 
     const takeNext = () => {
         setDepOverride(next);
-        setPhase('walking');
+        setArrived(false);
+        setDeparted(false);
         setLateSince(null);
+        setLateDismissed(false);
     };
 
     const untilDep = Math.max(0, Math.ceil(dep - nowMin));
-    const departText = untilDep > 0 ? t('kreni.departs', { time: clockLabel(dep), n: untilDep }) : t('kreni.departsNow', { time: clockLabel(dep) });
-    const blocked = tracker.permission === 'denied' || tracker.permission === 'unavailable';
+    let departText = t('kreni.departsNow', { time: clockLabel(dep) });
+    if (departed) departText = t('kreni.departedBody', { time: clockLabel(dep) });
+    else if (untilDep > 0) departText = t('kreni.departs', { time: clockLabel(dep), n: untilDep });
+    let leaveText = t('kreni.leavesNow');
+    if (departed) leaveText = departText;
+    else if (untilDep > 0) leaveText = t('kreni.leavesIn', { n: untilDep });
+    const outside = tracker.permission === 'outside';
+    const blocked = outside || tracker.permission === 'denied' || tracker.permission === 'unavailable';
     const destName = kreni.dest ? name(kreni.dest) : '';
 
     return (
@@ -183,15 +213,26 @@ const KreniView = ({ kreni }) => {
                 {blocked ? (
                     <>
                         <h1 className="m-0 text-[26px]! leading-tight font-[850] tracking-[-0.03em] text-bad">
-                            {t('kreni.deniedTitle')}
+                            {t(outside ? 'kreni.outsideTitle' : 'kreni.deniedTitle')}
                         </h1>
                         <p className="mt-2 mb-0 text-[15px] font-medium text-ink-2">
-                            {tracker.permission === 'denied' ? t('kreni.deniedBody') : t('kreni.unavailableBody')}
+                            {t(`kreni.${tracker.permission}Body`)}
                         </p>
+                        {outside && (
+                            <button
+                                type="button"
+                                onClick={setDemo}
+                                className="mt-4 w-full h-[50px] rounded-[15px] border-0 bg-accent text-accent-ink text-base font-extrabold cursor-pointer"
+                            >
+                                {t('demo.setLong')}
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={leave}
-                            className="mt-4 w-full h-[50px] rounded-[15px] border-0 bg-accent text-accent-ink text-base font-extrabold cursor-pointer"
+                            className={`w-full h-[50px] rounded-[15px] border-0 text-base font-extrabold cursor-pointer ${
+                                outside ? 'mt-2 bg-surface-2 text-ink' : 'mt-4 bg-accent text-accent-ink'
+                            }`}
                         >
                             {t('kreni.viewPlan')}
                         </button>
@@ -204,6 +245,22 @@ const KreniView = ({ kreni }) => {
                             </p>
                         )}
 
+                        {showMayMiss && (
+                            <div className="mb-3 flex items-center gap-2 rounded-control bg-warn-soft pl-3 text-warn">
+                                <p role="status" className="m-0 flex-1 py-2 text-sm font-bold">
+                                    {t('kreni.mayMiss')}
+                                </p>
+                                <button
+                                    type="button"
+                                    aria-label={t('kreni.dismiss')}
+                                    onClick={() => setLateDismissed(true)}
+                                    className="grid h-11 w-11 flex-none place-items-center rounded-control border-0 bg-transparent p-0 text-warn cursor-pointer"
+                                >
+                                    <Icon name="x" size={18} />
+                                </button>
+                            </div>
+                        )}
+
                         <div aria-live="polite" className={`text-[34px] leading-none font-[850] tracking-[-0.04em] ${TONE[statusKey]}`}>
                             {t(`kreni.${statusKey}`)}
                         </div>
@@ -211,12 +268,10 @@ const KreniView = ({ kreni }) => {
                         <div className="mt-3 flex items-center gap-2.5">
                             <LineBadge number={kreni.number} color={kreni.color} size="lg" />
                             <div className="min-w-0 text-[15px] font-bold text-ink tnum">
-                                {phase === 'arrived' ? (
+                                {arrived ? (
                                     <>
                                         <div>{t('kreni.busTo', { line: kreni.number, dest: destName })}</div>
-                                        <div className="text-ink-2 font-semibold">
-                                            {untilDep > 0 ? t('kreni.leavesIn', { n: untilDep }) : t('kreni.leavesNow')}
-                                        </div>
+                                        <div className="text-ink-2 font-semibold">{leaveText}</div>
                                     </>
                                 ) : (
                                     departText
@@ -224,7 +279,7 @@ const KreniView = ({ kreni }) => {
                             </div>
                         </div>
 
-                        {phase === 'walking' && a && (
+                        {!arrived && a && (
                             <div className="mt-3 flex flex-col gap-1 text-sm font-semibold text-ink-2 tnum">
                                 <div className="flex items-center gap-2">
                                     <Icon name="walk" size={16} />
@@ -236,14 +291,14 @@ const KreniView = ({ kreni }) => {
                                 <div>
                                     {tracker.standing ? t('kreni.standing') : t('kreni.pace', { n: fmtNumber(Math.round(tracker.pace)) })}
                                     {!tracker.measured && !tracker.standing && ` ${t('kreni.paceEstimate')}`}
-                                    {(statusKey === 'hurry' || statusKey === 'late') && Number.isFinite(a.required) && (
+                                    {statusKey === 'hurry' && Number.isFinite(a.required) && (
                                         <span className="ml-2 text-soon">{t('kreni.needed', { n: fmtNumber(Math.round(a.required)) })}</span>
                                     )}
                                 </div>
                             </div>
                         )}
 
-                        {phase === 'missed' && (
+                        {departed && (
                             <div className="mt-4 flex flex-col gap-2">
                                 {next != null ? (
                                     <button
@@ -266,7 +321,7 @@ const KreniView = ({ kreni }) => {
                             </div>
                         )}
 
-                        {tracker.weak && phase === 'walking' && (
+                        {tracker.weak && !arrived && (
                             <p role="status" className="mt-3 mb-0 text-sm font-bold text-soon">
                                 {t('kreni.weak')}
                             </p>
@@ -274,7 +329,7 @@ const KreniView = ({ kreni }) => {
 
                         <p className="mt-4 mb-0 flex items-start gap-1.5 text-xs font-semibold text-ink-3">
                             <Icon name="lock" size={14} />
-                            {t('planner.goNote')}
+                            {t(isDemo ? 'kreni.demoWalk' : 'planner.goNote')}
                         </p>
 
                         <button

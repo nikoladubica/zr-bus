@@ -10,7 +10,7 @@ import { LinesRoutes } from './lines-routes.entity';
 import { LINES_ROUTES_REPOSITORY } from 'src/utils/constants';
 import { LINE_CATEGORIES } from 'src/lines/lines.entity';
 
-// OpenRouteService directions endpoint — returns a GeoJSON LineString snapped to roads.
+// OpenRouteService directions endpoint - returns a GeoJSON LineString snapped to roads.
 // api.openrouteservice.org was retired in Nov 2026 (HTTP 410); same API key works here.
 const ORS_URL =
     'https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson';
@@ -129,7 +129,7 @@ export class LinesRoutesService {
         });
     }
 
-    // WKT built only from validated finite numbers — safe to interpolate.
+    // WKT built only from validated finite numbers - safe to interpolate.
     private toWkt(coordinates: number[][]): string {
         const points = coordinates
             .map(([lng, lat]) => `${lng} ${lat}`)

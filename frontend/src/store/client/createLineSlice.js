@@ -5,6 +5,11 @@ import { loadWalkGraph as fetchWalkGraph } from '../../utils/walkGraph';
 
 const safeLocalStorage = typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
+const BUSES_KEY = 'zrbus_buses_shown';
+
+// A request that hangs on a weak connection must fail, or nothing retries it.
+const requestTimeout = () => AbortSignal.timeout?.(20000);
+
 const loadFavourites = () => {
     try {
         const parsed = JSON.parse(safeLocalStorage.getItem('favourites'));
@@ -12,6 +17,13 @@ const loadFavourites = () => {
     } catch {
         return [];
     }
+};
+
+// On unless switched off; visitors who ask for less motion switch it on themselves.
+const loadBusesShown = () => {
+    const saved = safeLocalStorage.getItem(BUSES_KEY);
+    if (saved != null) return saved === '1';
+    return typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 };
 
 export const DEFAULT_MAP_VIEW = {
@@ -35,16 +47,17 @@ const createLineSlice = (set, get) => ({
     selectedBusId: null,
     selectedBusLine: null,
     isLoading: false,
-    error: null,
-    geoError: null,
-    currentLocation: {
-        lat: null,
-        lng: null,
-    },
+    error: false,
+    stopsError: false,
+    basemapFailed: false,
+    // Runs the map's next retry at once; null when nothing is being retried.
+    mapRetry: null,
     mapCenter: position || { lat: null, lng: null },
     mapZoom: 13,
     mapIs3d: false,
     city3d: false,
+    busesShown: loadBusesShown(),
+    simNoticeSeen: false,
     linesMuted: false,
     stopLabelsHidden: false,
     sheetSnap: 'peek',
@@ -52,6 +65,7 @@ const createLineSlice = (set, get) => ({
     mapView: DEFAULT_MAP_VIEW,
     mapFit: null,
     kreni: null,
+    lastPlan: null,
     timetables: {},
     timetableStatus: {},
     allLinesLocations: [],
@@ -59,9 +73,9 @@ const createLineSlice = (set, get) => ({
     walkGraph: null,
     walkGraphStatus: 'idle',
 
-    setCurrentLocation: (lat, lng) => set({ currentLocation: { lat, lng }, geoError: null }),
-
     setKreni: (kreni) => set({ kreni }),
+
+    rememberPlan: (search) => set({ lastPlan: { search, at: Date.now() } }),
 
     setMapInsets: (insets) => {
         const current = get().mapInsets;
@@ -76,7 +90,7 @@ const createLineSlice = (set, get) => ({
         set((state) => ({ timetableStatus: { ...state.timetableStatus, [day]: 'loading' } }));
         const request = (async () => {
             try {
-                const response = await fetch(`${TIMETABLE}?day=${day}`);
+                const response = await fetch(`${TIMETABLE}?day=${day}`, { signal: requestTimeout() });
                 if (!response.ok) throw new Error(response.status);
                 const data = await response.json();
                 set((state) => ({
@@ -137,8 +151,22 @@ const createLineSlice = (set, get) => ({
 
     requestMapFit: (target) => set({ mapFit: { target, seq: (get().mapFit?.seq ?? 0) + 1 } }),
 
+    toggleBuses: () => {
+        const busesShown = !get().busesShown;
+        safeLocalStorage.setItem(BUSES_KEY, busesShown ? '1' : '0');
+        set({ busesShown, simNoticeSeen: false });
+        if (!busesShown) get().selectBus(null);
+    },
+    setMapRetry: (mapRetry) => set({ mapRetry }),
+    setBasemapFailed: (basemapFailed) => set({ basemapFailed }),
+    dismissSimNotice: () => set({ simNoticeSeen: true }),
+
     // Switching the city on or off tilts or flattens the map; tilting the map never switches the city.
-    setCity3d: (value) => set({ city3d: value, mapIs3d: value }),
+    // Its time controls are useless without buses, so it brings them back.
+    setCity3d: (value) => {
+        if (value && !get().busesShown) get().toggleBuses();
+        set({ city3d: value, mapIs3d: value });
+    },
 
     toggleLinesMuted: () => set((state) => ({ linesMuted: !state.linesMuted })),
     toggleStopLabels: () => set((state) => ({ stopLabelsHidden: !state.stopLabelsHidden })),
@@ -172,20 +200,20 @@ const createLineSlice = (set, get) => ({
 
     fetchAllLinesLocations: async () => {
         try {
-            const response = await fetch(`${LINES_LOCATIONS}?category=city`);
+            const response = await fetch(`${LINES_LOCATIONS}?category=city`, { signal: requestTimeout() });
             if (!response.ok) throw new Error(response.status);
             const data = await response.json();
             const cityData = data.filter((e) => (e.lines?.category ?? 'city') === 'city');
-            set({ allLinesLocations: cityData });
+            set({ allLinesLocations: cityData, stopsError: false });
         } catch {
-            // Silent failure — home sheet degrades gracefully
+            set({ stopsError: true });
         }
     },
 
     fetchLines: async () => {
-        set({ isLoading: true, error: null });
+        set({ isLoading: true });
         try {
-            const response = await fetch(`${LINES_ROUTES}?category=city`);
+            const response = await fetch(`${LINES_ROUTES}?category=city`, { signal: requestTimeout() });
             if (!response.ok) throw new Error(response.status);
             const structured = await response.json();
 
@@ -238,9 +266,9 @@ const createLineSlice = (set, get) => ({
                 if (!element) return false;
                 return (element[0]?.category ?? 'city') === 'city';
             });
-            set({ data: cityOnly, isLoading: false });
+            set({ data: cityOnly, isLoading: false, error: false });
         } catch {
-            set({ error: 'Nije moguće učitati linije. Proverite konekciju.', isLoading: false });
+            set({ error: true, isLoading: false });
         }
     },
     fetchStopDepartures: (locationId) => {
@@ -279,43 +307,6 @@ const createLineSlice = (set, get) => ({
         if (get().selectedBusId === tripId) return;
         if (tripId != null) get().closeStopPopup();
         set({ selectedBusId: tripId, selectedBusLine: number });
-    },
-
-    getCurrentLocation: () => {
-        if (typeof navigator === 'undefined' || !navigator.geolocation) {
-            set({ geoError: 'Lokacija nije dostupna.' });
-            return;
-        }
-        set({ geoError: null });
-        navigator.geolocation.getCurrentPosition(
-            (position) => {
-                set({
-                    currentLocation: {
-                        lat: position?.coords?.latitude || null,
-                        lng: position?.coords?.longitude || null,
-                    },
-                    geoError: null,
-                });
-            },
-            (err) => {
-                const messages = {
-                    1: 'Lokacija nije dozvoljena.',
-                    2: 'Lokacija nije dostupna.',
-                    3: 'Istek vremena za lokaciju.',
-                };
-                set({ geoError: messages[err.code] ?? 'Greška pri određivanju lokacije.' });
-            },
-            { timeout: 10000, maximumAge: 60000 },
-        );
-    },
-    getCurrentLocationWithRecenter: () => {
-        const { currentLocation, getCurrentLocation } = get();
-
-        getCurrentLocation();
-        set({
-            mapCenter: { ...currentLocation },
-            mapZoom: 15,
-        });
     },
 });
 

@@ -3,7 +3,7 @@ import { Layer, Source, useMap } from 'react-map-gl/maplibre';
 
 import MapBusPopup from './MapBusPopup';
 import { STOPS_LAYER_ID } from './MapNetworkLayers';
-import { BUS_LENGTH_M, busFeatures, busScale } from '../../../utils/simulation/busShape';
+import { BUS_LENGTH_M, busFeatures, busScale, metersPerPixel } from '../../../utils/simulation/busShape';
 import { simClock } from '../../../utils/simulation/clock';
 import useBusSimulation from '../../../hooks/useBusSimulation';
 import useStore from '../../../store/client/useStore';
@@ -13,6 +13,9 @@ export const BUS_HIT_LAYER_ID = 'sim-buses-hit';
 
 const SOURCE_ID = 'sim-buses';
 const FRAME_MS = 1000 / 30;
+const MAX_FRAME_MS = 1000;
+const FAST_BUS_M_PER_S = 14;
+const MAX_STEP_PX = 0.4;
 const MAX_HEADING_WINDOW_M = 40;
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
@@ -34,10 +37,29 @@ const hitLayer = {
     paint: { 'circle-radius': 14, 'circle-color': '#000000', 'circle-opacity': 0.01 },
 };
 
-const MapBusLayer = () => {
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// In real time a bus crosses a fraction of a pixel per frame, so redrawing 30 times a second only drains the battery.
+const realTimeFrameMs = (zoom) =>
+    Math.min(MAX_FRAME_MS, Math.max(FRAME_MS, ((MAX_STEP_PX * metersPerPixel(zoom)) / FAST_BUS_M_PER_S) * 1000));
+
+/** Buses at their timetable positions: in real time, or at the time and speed set in the 3D city bar. */
+const MapBusLayer = ({ city3d }) => {
     const { current: mapRef } = useMap();
     const { simulation } = useBusSimulation();
     const popupRef = useRef(null);
+    const city3dRef = useRef(city3d);
+
+    // Leaving the 3D city puts the buses back on the real time of day.
+    useEffect(() => {
+        city3dRef.current = city3d;
+        if (!city3d) return undefined;
+        if (prefersReducedMotion()) simClock.setPlaying(false);
+        return () => {
+            city3dRef.current = false;
+            simClock.goToNow();
+        };
+    }, [city3d]);
 
     useEffect(() => {
         const map = mapRef?.getMap();
@@ -51,8 +73,10 @@ const MapBusLayer = () => {
         const draw = (now) => {
             frame = requestAnimationFrame(draw);
             if (now - lastDraw < FRAME_MS - 2) return;
-            const time = simClock.time();
             const zoom = map.getZoom();
+            const inCity3d = city3dRef.current;
+            if (!inCity3d && drawnTime !== null && zoom === drawnZoom && now - lastDraw < realTimeFrameMs(zoom)) return;
+            const time = simClock.time();
             if (time === drawnTime && zoom === drawnZoom) return;
             const source = map.getSource(SOURCE_ID);
             if (!source) return;
@@ -82,10 +106,13 @@ const MapBusLayer = () => {
         const onVisibility = () => {
             cancelAnimationFrame(frame);
             simClock.setSuspended(document.hidden);
-            if (!document.hidden) frame = requestAnimationFrame(draw);
+            if (document.hidden) return;
+            // The clock stands still while a computer sleeps.
+            if (!city3dRef.current) simClock.goToNow();
+            frame = requestAnimationFrame(draw);
         };
 
-        simClock.start({ paused: window.matchMedia('(prefers-reduced-motion: reduce)').matches });
+        simClock.start({ paused: city3dRef.current && prefersReducedMotion() });
         onStyleData();
         onVisibility();
         map.on('styledata', onStyleData);

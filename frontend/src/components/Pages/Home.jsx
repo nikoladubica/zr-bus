@@ -42,12 +42,12 @@ const Home = () => {
     return (
         <>
             <PageHead
-                title="ZR Bus — Gradski prevoz Zrenjanin: linije, stanice, red vožnje"
+                title="ZR Bus - Gradski prevoz Zrenjanin: linije, stanice, red vožnje"
                 description="Gradski prevoz u Zrenjaninu: interaktivna mapa autobuskih linija, najbliža stanica i red vožnje."
                 canonical="/"
                 jsonLd={HOME_JSON_LD}
             />
-            <h1 className="sr-only">ZR Bus — {t('home.title')}</h1>
+            <h1 className="sr-only">ZR Bus - {t('home.title')}</h1>
             {isDesktop ? <ExploreHome /> : <BlizuHome />}
         </>
     );

@@ -182,7 +182,7 @@ const LineDetail = ({ number }) => {
                     [facts?.gap != null ? `~${facts.gap}` : null, 'lines.headwayLabel'],
                 ].map(([value, key]) => (
                     <div key={key} className="rounded-[14px] bg-surface-2 px-2.5 py-[11px]">
-                        <b className="block text-lg font-extrabold tracking-[-0.02em] text-ink tnum">{value ?? '—'}</b>
+                        <b className="block text-lg font-extrabold tracking-[-0.02em] text-ink tnum">{value ?? '-'}</b>
                         <span className="block text-[11px] font-semibold leading-[1.25] text-ink-3">{t(key)}</span>
                     </div>
                 ))}

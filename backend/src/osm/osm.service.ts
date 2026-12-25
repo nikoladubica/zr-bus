@@ -261,7 +261,7 @@ export class OsmService {
     }
 
     // Other directions of the same line: members of the route_master that holds this route.
-    // Best effort — an empty list if OSM has no route_master or the lookup fails.
+    // Best effort - an empty list if OSM has no route_master or the lookup fails.
     private async siblings(id: number): Promise<OsmRelationSummary[]> {
         try {
             const parents = await this.fetchJson(

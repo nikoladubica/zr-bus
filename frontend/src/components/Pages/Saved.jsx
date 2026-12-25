@@ -11,7 +11,7 @@ const Saved = () => {
     return (
         <>
             <PageHead
-                title="Sačuvano — ZR Bus, gradski prevoz Zrenjanin"
+                title="Sačuvano - ZR Bus, gradski prevoz Zrenjanin"
                 description="Sačuvane stanice i mesta za brz pristup polascima u Zrenjaninu."
                 canonical="/sacuvano"
                 noindex

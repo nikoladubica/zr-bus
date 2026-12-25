@@ -14,9 +14,13 @@
     --accent-ink: #ffffff;
     --accent-soft: #eaf0ff;
     --focus: #2f5bff;
+    --notice: #ffd34d;
+    --notice-ink: #1d1a05;
     --soon: #c2410c;
     --ok: #0d7a3c;
     --bad: #d92d20;
+    --warn: #7a4b00;
+    --warn-soft: #ffefb8;
     --hero: #0e1726;
     --hero-ink: #ffffff;
     --pop-sm: 0 1px 2px rgba(14, 23, 38, 0.06), 0 2px 8px rgba(14, 23, 38, 0.06);
@@ -42,6 +46,8 @@
     --soon: #ff8a4c;
     --ok: #3dd68c;
     --bad: #ff6b6b;
+    --warn: #ffd35c;
+    --warn-soft: #3a2f10;
     --hero: #2a3bff;
     --pop-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 30px rgba(0, 0, 0, 0.45);
@@ -62,9 +68,13 @@
     --color-accent: var(--accent);
     --color-accent-ink: var(--accent-ink);
     --color-accent-soft: var(--accent-soft);
+    --color-notice: var(--notice);
+    --color-notice-ink: var(--notice-ink);
     --color-soon: var(--soon);
     --color-ok: var(--ok);
     --color-bad: var(--bad);
+    --color-warn: var(--warn);
+    --color-warn-soft: var(--warn-soft);
     --color-hero: var(--hero);
     --color-hero-ink: var(--hero-ink);
     --shadow-pop-sm: var(--pop-sm);
@@ -91,6 +101,27 @@
     animation: zr-blink 1.6s ease-in-out infinite;
     @media (prefers-reduced-motion: reduce) {
         animation: none;
+    }
+}
+
+@keyframes zr-pick-flash {
+    0%,
+    100% {
+        opacity: 0;
+    }
+    20%,
+    55% {
+        opacity: 1;
+    }
+}
+
+/* Reduced motion: the highlight switches on and off instead of fading. !important beats the global animation reset. */
+@utility animate-pick-flash {
+    opacity: 0;
+    animation: zr-pick-flash 1.3s ease-in-out 0.2s;
+    @media (prefers-reduced-motion: reduce) {
+        animation-duration: 1.6s !important;
+        animation-timing-function: step-end;
     }
 }
 

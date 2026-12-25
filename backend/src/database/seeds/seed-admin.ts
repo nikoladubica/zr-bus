@@ -32,7 +32,7 @@ async function seedAdmin() {
     const repo = dataSource.getRepository(User);
     const existing = await repo.findOne({ where: { username } });
     if (existing) {
-        console.log(`User "${username}" already exists — skipping.`);
+        console.log(`User "${username}" already exists - skipping.`);
         await dataSource.destroy();
         return;
     }

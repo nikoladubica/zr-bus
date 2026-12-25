@@ -1,16 +1,30 @@
-import { Marker } from 'react-map-gl/maplibre';
+import { useEffect, useState } from 'react';
+import { Marker, useMap } from 'react-map-gl/maplibre';
 
 import useLanguage from '../../../hooks/useLanguage';
+
+const HUB_LABELS_MIN_ZOOM = 11.5;
 
 const pill =
     'py-[3px] px-2 rounded-lg bg-surface/90 text-ink text-[12.5px] font-extrabold tracking-[-0.01em] whitespace-nowrap shadow-pop-sm';
 
 const MapLabels = ({ hubs, terminals }) => {
     const { t, name } = useLanguage();
+    const { current: mapRef } = useMap();
+    const [showHubs, setShowHubs] = useState(true);
+
+    useEffect(() => {
+        const map = mapRef?.getMap();
+        if (!map) return undefined;
+        const onZoom = () => setShowHubs(map.getZoom() >= HUB_LABELS_MIN_ZOOM);
+        onZoom();
+        map.on('zoom', onZoom);
+        return () => map.off('zoom', onZoom);
+    }, [mapRef]);
 
     return (
         <>
-            {hubs.map((stop) => (
+            {showHubs && hubs.map((stop) => (
                 <Marker
                     key={`hub-${stop.id}`}
                     longitude={Number(stop.location.lng)}

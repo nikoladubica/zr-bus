@@ -5,12 +5,14 @@ import { Icon } from '../../UI';
 import useLanguage from '../../../hooks/useLanguage';
 import useMapNetwork from '../../../hooks/useMapNetwork';
 import { addressLabel, addressParam } from '../../../utils/addresses';
+import { isInCityArea } from '../../../utils/cityArea';
 import { PLACE_ICONS, placeLabelKey } from '../../../utils/places';
 import useStore from '../../../store/client/useStore';
 
 const PlaceEditor = ({ kind, place, onDone }) => {
     const { t, local } = useLanguage();
     const setPlace = useStore((state) => state.setPlace);
+    const demoLocation = useStore((state) => state.demoLocation);
     const favourites = useStore((state) => state.favourites);
 
     const isCustom = kind === 'custom';
@@ -36,6 +38,11 @@ const PlaceEditor = ({ kind, place, onDone }) => {
     }, []);
 
     const useMyLocation = useCallback(() => {
+        if (demoLocation) {
+            setTarget({ type: 'point', ...demoLocation, label: t('demo.label') });
+            setError(null);
+            return;
+        }
         if (typeof navigator === 'undefined' || !navigator.geolocation) {
             setError(t('saved.locUnavailable'));
             return;
@@ -45,6 +52,10 @@ const PlaceEditor = ({ kind, place, onDone }) => {
         navigator.geolocation.getCurrentPosition(
             (position) => {
                 setLocating(false);
+                if (!isInCityArea(position.coords.latitude, position.coords.longitude)) {
+                    setError(t('saved.locOutside'));
+                    return;
+                }
                 setTarget({
                     type: 'point',
                     lat: position.coords.latitude,
@@ -58,7 +69,7 @@ const PlaceEditor = ({ kind, place, onDone }) => {
             },
             { enableHighAccuracy: true, timeout: 10000 },
         );
-    }, [t]);
+    }, [t, demoLocation]);
 
     const save = () => {
         if (!canSave) return;
@@ -135,7 +146,7 @@ const PlaceEditor = ({ kind, place, onDone }) => {
                 }`}
             >
                 <Icon name="locate" size={18} />
-                {locating ? t('saved.locating') : t('saved.myLocation')}
+                {locating ? t('saved.locating') : t(demoLocation ? 'demo.label' : 'saved.myLocation')}
                 {targetKey === 'p' && <Icon name="check" size={18} className="ml-auto" />}
             </button>
 

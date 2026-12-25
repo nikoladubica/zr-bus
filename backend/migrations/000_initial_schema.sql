@@ -1,4 +1,4 @@
--- ZR Bus — initial schema
+-- ZR Bus - initial schema
 -- Run this on a fresh MariaDB database before starting the app.
 -- Requires MariaDB 10.5+ (SRID support on geometry columns, ST_AsGeoJSON).
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 
 import PlaceSuggestions from './PlaceSuggestions';
 import PlanForm from './PlanForm';
@@ -39,6 +39,7 @@ const PlannerView = () => {
     const { t, name, fmtDistance } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
+    const navigationType = useNavigationType();
     const [params, setParams] = useSearchParams();
     const isDesktop = useMediaQuery('(min-width: 1024px)');
     const now = useNow();
@@ -48,9 +49,12 @@ const PlannerView = () => {
 
     const currentLocation = useStore((state) => state.currentLocation);
     const geoError = useStore((state) => state.geoError);
+    const locationOutside = useStore((state) => state.locationOutside);
     const getCurrentLocation = useStore((state) => state.getCurrentLocation);
+    const startDemoPicking = useStore((state) => state.startDemoPicking);
     const snapSheetTo = useStore((state) => state.snapSheetTo);
     const fetchStopDepartures = useStore((state) => state.fetchStopDepartures);
+    const rememberPlan = useStore((state) => state.rememberPlan);
     const timetable = useStore((state) => state.timetables[day]) ?? null;
     const walkGraph = useStore((state) => state.walkGraph);
 
@@ -78,8 +82,23 @@ const PlannerView = () => {
         if (location.state?.focusField) {
             setField(location.state.focusField);
             setQuery('');
+        } else if (location.state?.pickedField) {
+            setField(null);
+            setQuery('');
         }
     }
+
+    // Going back or reloading keeps the history state, but nothing was picked then.
+    const picked =
+        location.state?.pickedField && navigationType !== 'POP'
+            ? { field: location.state.pickedField, key: location.key }
+            : null;
+
+    useEffect(() => {
+        const save = () => rememberPlan(location.search);
+        save();
+        return save;
+    }, [location.search, rememberPlan]);
 
     useEffect(() => {
         if (!notice) return undefined;
@@ -229,19 +248,23 @@ const PlannerView = () => {
         </Card>
     );
 
+    const locationMissing = locationOutside || geoError;
+    const locationMessage = () =>
+        message(
+            t(locationOutside ? 'planner.locationOutside' : 'planner.locationNeeded'),
+            <div className="mt-3 flex flex-wrap gap-2">
+                <Chip accent onClick={() => openField('from')}>{t('planner.pickStart')}</Chip>
+                {!locationOutside && <Chip onClick={getCurrentLocation}>{t('planner.allowLocation')}</Chip>}
+                <Chip onClick={startDemoPicking}>{t('demo.setLong')}</Chip>
+            </div>,
+        );
+
     const renderBody = () => {
         if (!to) {
             return (
                 <>
-                    {from?.kind === 'me' && from.pending && !geoError && <p className="mt-4 mb-0 text-sm font-semibold text-ink-3">{t('home.locPending')}</p>}
-                    {from?.kind === 'me' && from.pending && geoError &&
-                        message(
-                            t('planner.locationNeeded'),
-                            <div className="mt-3 flex gap-2">
-                                <Chip accent onClick={() => openField('from')}>{t('planner.pickStart')}</Chip>
-                                <Chip onClick={getCurrentLocation}>{t('planner.allowLocation')}</Chip>
-                            </div>,
-                        )}
+                    {from?.kind === 'me' && from.pending && !locationMissing && <p className="mt-4 mb-0 text-sm font-semibold text-ink-3">{t('home.locPending')}</p>}
+                    {from?.kind === 'me' && from.pending && locationMissing && locationMessage()}
                     <QuickDestinations from={from} planner={planner} nowMin={nowMin} onPick={(param) => update({ to: param })} />
                     <p className="mt-5 mb-0 flex items-start gap-2 rounded-[14px] bg-surface-2 p-3 text-[13px] font-semibold text-ink-2">
                         <Icon name="pin" size={18} />
@@ -261,14 +284,8 @@ const PlannerView = () => {
         if (state === 'loading' || blocked === 'resolving' || !stops.length) return <p className="mt-4 mb-0 text-sm font-semibold text-ink-3">{t('planner.loading')}</p>;
         if (state === 'no_service') return message(day === 'workday' ? t('home.noTimetableToday') : t('home.weekendMissing'));
         if (blocked === 'location') {
-            return geoError
-                ? message(
-                    t('planner.locationNeeded'),
-                    <div className="mt-3 flex gap-2">
-                        <Chip accent onClick={() => openField('from')}>{t('planner.pickStart')}</Chip>
-                        <Chip onClick={getCurrentLocation}>{t('planner.allowLocation')}</Chip>
-                    </div>,
-                )
+            return locationMissing
+                ? locationMessage()
                 : <p className="mt-4 mb-0 text-sm font-semibold text-ink-3">{t('home.locPending')}</p>;
         }
         if (blocked) {
@@ -363,6 +380,7 @@ const PlannerView = () => {
                 from={from}
                 to={to}
                 field={field}
+                picked={picked}
                 query={query}
                 timeLabel={timeLabel}
                 timeOpen={timeOpen}

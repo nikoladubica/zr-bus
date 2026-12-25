@@ -13,7 +13,7 @@ const Suburban = () => {
     return (
         <>
             <PageHead
-                title="Prigradski prevoz Zrenjanin — autobusi za sela | ZR Bus"
+                title="Prigradski prevoz Zrenjanin - autobusi za sela | ZR Bus"
                 description="Prigradske autobuske linije iz Zrenjanina za Aradac, Ečku, Elemir, Lazarevo, Melence, Perlez, Čentu i ostala mesta: trase, stajališta i polasci."
                 canonical="/prigradski"
             />

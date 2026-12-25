@@ -1,21 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router';
+import { NavLink, useLocation, useNavigate } from 'react-router';
 
 import LanguageMenu from '../LanguageMenu';
+import DemoPickBanner from './DemoPickBanner';
+import LocationPill from './LocationPill';
 import LogoMark from './LogoMark';
+import MapRetryNotice from './MapRetryNotice';
+import SimulationNotice from './SimulationNotice';
 import BottomSheet from '../../UI/BottomSheet';
 import { Icon } from '../../UI';
 import { SHELL_ROUTES, TAB_BAR_HEIGHT } from './shellRoutes';
+import useHydrated from '../../../hooks/useHydrated';
 import useLanguage from '../../../hooks/useLanguage';
 import useStore from '../../../store/client/useStore';
+
+// Keeps the location marker clear of the demo location pill.
+const PILL_SPACE = 44;
+
+const mapButton =
+    'pointer-events-auto relative w-[46px] h-[46px] p-0 grid place-items-center rounded-[15px] border-0 bg-surface shadow-pop cursor-pointer';
 
 const MobileChrome = ({ children }) => {
     const { t } = useLanguage();
     const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const hydrated = useHydrated();
     const sheetSnap = useStore((state) => state.sheetSnap);
     const snapSheetTo = useStore((state) => state.snapSheetTo);
     const setMapInsets = useStore((state) => state.setMapInsets);
     const getCurrentLocationWithRecenter = useStore((state) => state.getCurrentLocationWithRecenter);
+    const isDemo = useStore((state) => state.demoLocation !== null);
+    const busesShown = useStore((state) => state.busesShown);
+    const toggleBuses = useStore((state) => state.toggleBuses);
 
     const topRef = useRef(null);
     const [topInset, setTopInset] = useState(78);
@@ -32,13 +48,15 @@ const MobileChrome = ({ children }) => {
     }, []);
 
     useEffect(() => {
-        setMapInsets({ top: topInset, right: 0, bottom: sheetHeight, left: 0 });
-    }, [topInset, sheetHeight, setMapInsets]);
+        setMapInsets({ top: topInset, right: 0, bottom: sheetHeight + (isDemo ? PILL_SPACE : 0), left: 0 });
+    }, [topInset, sheetHeight, isDemo, setMapInsets]);
 
     const openPlanner = useCallback(() => {
         navigate('/planer', { state: { focusField: 'to' } });
     }, [navigate]);
 
+    const isFull = sheetSnap === 'full';
+    const busesOn = !hydrated || busesShown;
     const tabs = SHELL_ROUTES.filter((route) => route.tab);
 
     return (
@@ -58,18 +76,44 @@ const MobileChrome = ({ children }) => {
                 <LanguageMenu variant="floating" />
             </div>
 
-            <button
-                type="button"
-                aria-label={t('header.locate')}
-                onClick={getCurrentLocationWithRecenter}
-                tabIndex={sheetSnap === 'full' ? -1 : 0}
-                className={`absolute z-[500] right-3.5 w-[46px] h-[46px] p-0 grid place-items-center rounded-[15px] border-0 bg-surface shadow-pop text-accent transition-opacity ${
-                    sheetSnap === 'full' ? 'opacity-0 pointer-events-none' : ''
+            <div
+                className="absolute z-[40] left-3.5 right-[72px] flex flex-col pointer-events-none"
+                style={{ top: topInset }}
+            >
+                <DemoPickBanner />
+                {/* On its own it stays below the map attribution. */}
+                <MapRetryNotice className="mt-2.5 first:mt-[38px]" />
+                <SimulationNotice covered={isFull} />
+            </div>
+
+            <div
+                className={`absolute z-[500] left-3.5 right-3.5 flex items-end justify-between gap-2 pointer-events-none transition-opacity ${
+                    isFull ? 'opacity-0 invisible' : ''
                 }`}
                 style={{ bottom: sheetHeight + 14 }}
             >
-                <Icon name="locate" size={22} />
-            </button>
+                <LocationPill demoOnly={pathname === '/'} />
+                <div className="ml-auto flex flex-col gap-2.5">
+                    <button
+                        type="button"
+                        aria-label={t('legend.busesTitle')}
+                        aria-pressed={busesOn}
+                        onClick={toggleBuses}
+                        className={`${mapButton} ${busesOn ? 'text-accent' : 'text-ink-3'}`}
+                    >
+                        <Icon name="bus" size={22} />
+                        {!busesOn && <span className="absolute w-[26px] h-[2.5px] rounded-full bg-ink-3 rotate-45" />}
+                    </button>
+                    <button
+                        type="button"
+                        aria-label={t('header.locate')}
+                        onClick={getCurrentLocationWithRecenter}
+                        className={`${mapButton} text-accent`}
+                    >
+                        <Icon name="locate" size={22} />
+                    </button>
+                </div>
+            </div>
 
             <BottomSheet
                 snapTo={sheetSnap}

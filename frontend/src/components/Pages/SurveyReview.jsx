@@ -104,9 +104,9 @@ const SurveyReviewInner = () => {
 
     const lineColor = session?.line_hex_color ?? session?.line?.hex_color ?? '#3b82f6';
     const lineName = session?.line_number
-        ? `${session.line_number} — ${session.line_lat_name}`
+        ? `${session.line_number} - ${session.line_lat_name}`
         : session?.line
-            ? `${session.line.number} — ${session.line.lat_name}`
+            ? `${session.line.number} - ${session.line.lat_name}`
             : `Linija #${session?.line_id ?? id}`;
 
     if (loading) {
@@ -137,7 +137,7 @@ const SurveyReviewInner = () => {
                             <p style={{ fontSize: 11, margin: 0 }}>
                                 {session?.started_at
                                     ? new Date(session.started_at).toLocaleDateString('sr-RS')
-                                    : '—'}
+                                    : '-'}
                             </p>
                         </div>
                         <div>
@@ -246,11 +246,11 @@ const SurveyReviewInner = () => {
                                 <tbody>
                                     {surveyStops.map((stop, i) => (
                                         <tr key={stop?.id ?? i}>
-                                            <td>{stop?.candidate_name_lat ?? stop?.lat_name ?? '—'}</td>
-                                            <td>{stop?.candidate_name_cyr ?? stop?.cyr_name ?? '—'}</td>
-                                            <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{stop?.lat ?? '—'}</td>
-                                            <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{stop?.lng ?? '—'}</td>
-                                            <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{stop?.existing_location_id ?? '—'}</td>
+                                            <td>{stop?.candidate_name_lat ?? stop?.lat_name ?? '-'}</td>
+                                            <td>{stop?.candidate_name_cyr ?? stop?.cyr_name ?? '-'}</td>
+                                            <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{stop?.lat ?? '-'}</td>
+                                            <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{stop?.lng ?? '-'}</td>
+                                            <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{stop?.existing_location_id ?? '-'}</td>
                                         </tr>
                                     ))}
                                 </tbody>
