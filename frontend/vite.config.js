@@ -22,7 +22,7 @@ export default defineConfig({
         "favicon-32x32.png",
       ],
       manifest: {
-        name: "ZR Bus — Gradski prevoz Zrenjanin",
+        name: "ZR Bus - Gradski prevoz Zrenjanin",
         short_name: "ZR Bus",
         description: "Linije, stanice i polasci gradskog prevoza u Zrenjaninu",
         theme_color: "#0f172a",

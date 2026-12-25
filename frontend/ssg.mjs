@@ -34,7 +34,7 @@ try {
         ),
     ].map((number) => `/linije/${number}`);
 } catch (err) {
-    console.warn('[SSG] Could not fetch /lines — building with static routes only:', err.message);
+    console.warn('[SSG] Could not fetch /lines - building with static routes only:', err.message);
 }
 
 let villageRoutes = [];
@@ -45,7 +45,7 @@ try {
     villages = await res.json();
     villageRoutes = villages.map((v) => `/prigradski/${v.slug}`);
 } catch (err) {
-    console.warn('[SSG] Could not fetch /suburban — building without village pages:', err.message);
+    console.warn('[SSG] Could not fetch /suburban - building without village pages:', err.message);
 }
 
 const corridorRoutes = [

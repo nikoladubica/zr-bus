@@ -28,8 +28,8 @@ const About = () => {
     return (
         <>
             <PageHead
-                title="O nama — ZR Bus, gradski prevoz Zrenjanin (NetBus)"
-                description="O projektu ZR Bus — gradski autobuski prevoz u Zrenjaninu, prevoznik NetBus."
+                title="O nama - ZR Bus, gradski prevoz Zrenjanin (NetBus)"
+                description="O projektu ZR Bus - gradski autobuski prevoz u Zrenjaninu, prevoznik NetBus."
                 canonical="/o-nama"
             />
             <Eyebrow>{t('about.eyebrow')}</Eyebrow>

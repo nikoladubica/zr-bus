@@ -197,7 +197,7 @@ const createLineSlice = (set, get) => ({
             const cityData = data.filter((e) => (e.lines?.category ?? 'city') === 'city');
             set({ allLinesLocations: cityData });
         } catch {
-            // Silent failure — home sheet degrades gracefully
+            // Silent failure - home sheet degrades gracefully
         }
     },
 

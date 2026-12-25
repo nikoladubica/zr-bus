@@ -9,7 +9,7 @@ import useStore from '../../../store/client/useStore';
 
 const Eta = ({ minutes }) => {
     const { t } = useLanguage();
-    if (minutes == null) return <span className="text-[13px] font-bold text-ink-3">—</span>;
+    if (minutes == null) return <span className="text-[13px] font-bold text-ink-3">-</span>;
     return <b className="tnum text-[13.5px] font-extrabold text-ink">{t('planner.etaMin', { n: minutes })}</b>;
 };
 

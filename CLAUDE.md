@@ -1,4 +1,4 @@
-# ZR-Bus — CLAUDE.md
+# ZR-Bus - CLAUDE.md
 
 ## Project Overview
 
@@ -77,10 +77,10 @@ Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_As
 
 One store (`store/client/useStore.js`) built from slices; always select with individual selectors.
 
-- `createLineSlice` — `data` (route geometry per line), `allLinesLocations` (stops per line), `timetables` / `timetableStatus` / `fetchTimetable(day)`, `getPlanner(day)`, `selectedStopId`, `stopPopup`, `favourites`, `kreni`, `sheetSnap`, `mapInsets`, `mapCenter` / `mapZoom` / `mapIs3d` (camera tilt only) / `busesShown` (simulated buses on the map, on by default, localStorage `zrbus_buses_shown`) / `city3d` (3D grad: tilt plus the time and speed bar)
-- `createLocationSlice` — `currentLocation` (null unless inside `CITY_BOUNDS` from `utils/cityArea.js`; a position elsewhere only sets `locationOutside`), `geoError` (translation key), `demoLocation` (a mock position for visitors outside the city, kept in sessionStorage; it replaces GPS until removed, and Kreni walks from it), `demoPicking`, `locationPrompt`. Never read `navigator.geolocation` without checking `isInCityArea`.
-- `mapView` (in `createLineSlice`) — `mode` (network|nearby|line|journey), `highlightLine`, `selectedLine`, `selectedDirection`, `selectedStop`, `hoverStop`, `journey`, `walkTo`; plus `mapFit` / `requestMapFit`
-- `createPlacesSlice` — saved places (`places`, `setPlace`, `removePlace`, `reorderPlaces`), persisted in localStorage `zrbus_places`
+- `createLineSlice` - `data` (route geometry per line), `allLinesLocations` (stops per line), `timetables` / `timetableStatus` / `fetchTimetable(day)`, `getPlanner(day)`, `selectedStopId`, `stopPopup`, `favourites`, `kreni`, `sheetSnap`, `mapInsets`, `mapCenter` / `mapZoom` / `mapIs3d` (camera tilt only) / `busesShown` (simulated buses on the map, on by default, localStorage `zrbus_buses_shown`) / `city3d` (3D grad: tilt plus the time and speed bar)
+- `createLocationSlice` - `currentLocation` (null unless inside `CITY_BOUNDS` from `utils/cityArea.js`; a position elsewhere only sets `locationOutside`), `geoError` (translation key), `demoLocation` (a mock position for visitors outside the city, kept in sessionStorage; it replaces GPS until removed, and Kreni walks from it), `demoPicking`, `locationPrompt`. Never read `navigator.geolocation` without checking `isInCityArea`.
+- `mapView` (in `createLineSlice`) - `mode` (network|nearby|line|journey), `highlightLine`, `selectedLine`, `selectedDirection`, `selectedStop`, `hoverStop`, `journey`, `walkTo`; plus `mapFit` / `requestMapFit`
+- `createPlacesSlice` - saved places (`places`, `setPlace`, `removePlace`, `reorderPlaces`), persisted in localStorage `zrbus_places`
 - Planner state lives in the URL (`/planer?from=…&to=…&at=…&mode=arr`, see `utils/plannerUrl.js`); the engine is `utils/planner/` (`createPlanner(...).plan(from, to, {at, mode})`)
 - Links that set one end of a trip from a stop or search use `hooks/usePlanLink.js`: it keeps the other end (from the URL, or `lastPlan` for 30 min off the planner) and makes the chosen field flash
 
@@ -105,13 +105,13 @@ MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps sty
 - Guide fares section is a placeholder.
 - Departure reminders only work reliably while the app is open (no server push).
 
-## Deployment — Required Environment Variables
+## Deployment - Required Environment Variables
 
 Before building or deploying, copy each package's `.env.example` to `.env` and fill in real values. **Never commit `.env` files.**
 
-**`backend/.env`** — `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.nikolacucukovic.com`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator — `POST /lines-routes/generate`).
+**`backend/.env`** - `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.nikolacucukovic.com`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator - `POST /lines-routes/generate`).
 
-**`frontend/.env`** — `VITE_API_URL` (backend origin including the `/api` prefix, e.g. `https://zrbus.nikolacucukovic.com/api`). Set at Vite build time; drives the API base URL, the PWA service-worker cache pattern and the SSG data fetches. `VITE_SITE_URL` sets canonical and sitemap URLs.
+**`frontend/.env`** - `VITE_API_URL` (backend origin including the `/api` prefix, e.g. `https://zrbus.nikolacucukovic.com/api`). Set at Vite build time; drives the API base URL, the PWA service-worker cache pattern and the SSG data fetches. `VITE_SITE_URL` sets canonical and sitemap URLs.
 
 ## Coding Conventions
 

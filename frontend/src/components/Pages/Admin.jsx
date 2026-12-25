@@ -161,7 +161,7 @@ const LinesTab = () => {
                                             <span style={{ fontFamily: 'monospace', fontSize: 10 }}>{l.hex_color}</span>
                                         </span>
                                     </td>
-                                    <td>{l.direction ?? '—'}</td>
+                                    <td>{l.direction ?? '-'}</td>
                                     <td>
                                         <span style={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
                                             <button className={winBtn} onClick={() => openEdit(l)}>Izmeni</button>
@@ -222,7 +222,7 @@ const STOP_COLOR = '#2255cc';
 const STOP_OFF_COLOR = '#e67e22';
 const STOP_STUB_COLOR = '#c0392b';
 
-const fmtMeters = (m) => (m == null ? '—' : `${Math.round(m)} m`);
+const fmtMeters = (m) => (m == null ? '-' : `${Math.round(m)} m`);
 
 // Road-following path through waypoints, via the backend's OpenRouteService proxy.
 const generatePath = async (waypoints) => {
@@ -279,7 +279,7 @@ const StopMarkers = ({ stops, matches, stubs, onReroute, busyIndex }) => (
             const dist = matches?.[i]?.dist;
             const off = dist != null && dist > OFF_ROUTE_M;
             const stub = stubs?.includes(i);
-            const status = stub ? ' — ruta ulazi i vraća se (slepi krak)' : off ? ' — van rute' : '';
+            const status = stub ? ' - ruta ulazi i vraća se (slepi krak)' : off ? ' - van rute' : '';
             return (
                 <CircleMarker
                     key={s.assignmentId ?? i}
@@ -316,7 +316,7 @@ const StopMarkers = ({ stops, matches, stubs, onReroute, busyIndex }) => (
 );
 
 const STATUS_LABEL = {
-    idle: '—',
+    idle: '-',
     working: 'Generišem…',
     ready: '✓ spremno',
     saved: '✓ sačuvano',
@@ -398,7 +398,7 @@ const StopRoutesModal = ({ stop, onClose }) => {
                     ? await rerouteAtStops(old, it.stops, stopIndexes(it.stops, stop.id))
                     : { coords: await generateThroughStops(it.stops, old), warnings: [] };
                 const stubbed = findStopStubs(res.coords, it.stops).some((i) => it.stops[i].id === stop.id);
-                const warnings = stubbed ? [...res.warnings, 'ruta ulazi do stanice i vraća se — proveri ulice'] : res.warnings;
+                const warnings = stubbed ? [...res.warnings, 'ruta ulazi do stanice i vraća se - proveri ulice'] : res.warnings;
                 patch(it.key, { status: 'ready', result: res.coords, warnings });
             } catch (e) {
                 patch(it.key, { status: 'error', error: e.message });
@@ -481,11 +481,11 @@ const StopRoutesModal = ({ stop, onClose }) => {
                     <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
                         <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
                             <input type="radio" name="reroute-mode" checked={mode === 'local'} disabled={busy} onChange={() => changeMode('local')} />
-                            <span><b>Samo deo oko stanice</b> (preporučeno) — menja rutu samo između prethodne i sledeće stanice, ostatak ostaje isti.</span>
+                            <span><b>Samo deo oko stanice</b> (preporučeno) - menja rutu samo između prethodne i sledeće stanice, ostatak ostaje isti.</span>
                         </label>
                         <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
                             <input type="radio" name="reroute-mode" checked={mode === 'full'} disabled={busy} onChange={() => changeMode('full')} />
-                            <span><b>Cela ruta kroz sve stanice</b> — pravi rutu iznova kroz sve stanice redom, prateći ulice postojeće rute.</span>
+                            <span><b>Cela ruta kroz sve stanice</b> - pravi rutu iznova kroz sve stanice redom, prateći ulice postojeće rute.</span>
                         </label>
                     </div>
 
@@ -751,7 +751,7 @@ const OsmImportModal = ({ line, existingRoutes, lineStops, onClose, onImported }
             onImported();
             onClose();
         } catch (e) {
-            addToast(`Uvoz prekinut: ${e.message}. Deo izmena je možda već sačuvan — proveri liniju.`, 'error');
+            addToast(`Uvoz prekinut: ${e.message}. Deo izmena je možda već sačuvan - proveri liniju.`, 'error');
         }
         setBusy(null);
     };
@@ -778,19 +778,19 @@ const OsmImportModal = ({ line, existingRoutes, lineStops, onClose, onImported }
     const color = line.hex_color ?? DOT_COLOR;
 
     return (
-        <Modal title={`Uvezi iz OpenStreetMap — linija ${line.number}${line.direction ? ` (${line.direction})` : ''}`} onClose={busy ? () => {} : onClose} wide>
+        <Modal title={`Uvezi iz OpenStreetMap - linija ${line.number}${line.direction ? ` (${line.direction})` : ''}`} onClose={busy ? () => {} : onClose} wide>
             <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <label className={winLabel} style={{ marginBottom: 0 }}>OSM ruta:</label>
                     <select className="win-input" style={{ width: 'auto', flex: 1, minWidth: 260 }} value={primaryId} disabled={!!busy} onChange={(e) => choosePrimary(e.target.value)}>
-                        <option value="">— Izaberi —</option>
+                        <option value="">- Izaberi -</option>
                         {relationOptions(secondId)}
                     </select>
                 </div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <label className={winLabel} style={{ marginBottom: 0 }} title="Za linije koje u bazi idu tamo i nazad: druga OSM ruta se nadovezuje na prvu">+ nastavak:</label>
                     <select className="win-input" style={{ width: 'auto', flex: 1, minWidth: 260 }} value={secondId} disabled={!!busy || !primaryId} onChange={(e) => chooseSecond(e.target.value)}>
-                        <option value="">— Bez nastavka —</option>
+                        <option value="">- Bez nastavka -</option>
                         {relationOptions(primaryId)}
                     </select>
                 </div>
@@ -807,8 +807,8 @@ const OsmImportModal = ({ line, existingRoutes, lineStops, onClose, onImported }
                     <>
                         <div>
                             Poklapanje sa trenutnim stanicama linije: <b style={{ color: fit < 0.6 ? '#a00000' : undefined }}>{Math.round(fit * 100)}%</b>
-                            {fit < 0.6 && ' — OSM ruta se dosta razlikuje; proveri smer i nastavak.'}
-                            {gaps > 0 && <span style={{ color: '#a00000' }}> · ⚠ OSM ruta ima {gaps} prekid(a) — putanja može imati skokove.</span>}
+                            {fit < 0.6 && ' - OSM ruta se dosta razlikuje; proveri smer i nastavak.'}
+                            {gaps > 0 && <span style={{ color: '#a00000' }}> · ⚠ OSM ruta ima {gaps} prekid(a) - putanja može imati skokove.</span>}
                         </div>
 
                         <div style={{ height: 280, border: '2px solid #808080', flexShrink: 0 }}>
@@ -822,13 +822,13 @@ const OsmImportModal = ({ line, existingRoutes, lineStops, onClose, onImported }
                                 {plan.extras.map(({ station }) => (
                                     <CircleMarker key={`x-${station.assignmentId}`} center={[station.lat, station.lng]} radius={6}
                                         pathOptions={{ color: STOP_STUB_COLOR, weight: 3, fillColor: '#ffffff', fillOpacity: 1 }}>
-                                        <Tooltip>{station.lat_name} — nema je u OSM ruti</Tooltip>
+                                        <Tooltip>{station.lat_name} - nema je u OSM ruti</Tooltip>
                                     </CircleMarker>
                                 ))}
                                 {plan.rows.map((row, k) => (
                                     <CircleMarker key={`r-${k}`} center={[row.osm.lat, row.osm.lng]} radius={7}
                                         pathOptions={{ color: OSM_KIND[row.kind].color, weight: 3, fillColor: '#ffffff', fillOpacity: 1 }}>
-                                        <Tooltip>{k + 1}. {row.osm.latName} — {OSM_KIND[row.kind].label}</Tooltip>
+                                        <Tooltip>{k + 1}. {row.osm.latName} - {OSM_KIND[row.kind].label}</Tooltip>
                                     </CircleMarker>
                                 ))}
                             </MapContainer>
@@ -847,7 +847,7 @@ const OsmImportModal = ({ line, existingRoutes, lineStops, onClose, onImported }
                                                 {row.kind === 'keep' ? row.station.lat_name : row.kind === 'reuse' ? `${row.location.lat_name} (dodaje se)` : 'nova stanica'}
                                             </td>
                                             <td style={{ color: row.moveM > OSM_AUTO_MOVE_M ? '#b35900' : undefined, fontWeight: row.moveM > OSM_AUTO_MOVE_M ? 'bold' : undefined }}>
-                                                {row.kind === 'new' ? '—' : fmtMeters(row.moveM)}
+                                                {row.kind === 'new' ? '-' : fmtMeters(row.moveM)}
                                             </td>
                                             <td>
                                                 {row.kind !== 'new' && row.moveM >= MIN_MOVE_M && (
@@ -863,7 +863,7 @@ const OsmImportModal = ({ line, existingRoutes, lineStops, onClose, onImported }
 
                         {plan.extras.length > 0 && (
                             <div>
-                                <b>Stanice linije kojih nema u OSM ruti ({plan.extras.length})</b> — ostaju na svom mestu u redosledu ako ih ne ukloniš:
+                                <b>Stanice linije kojih nema u OSM ruti ({plan.extras.length})</b> - ostaju na svom mestu u redosledu ako ih ne ukloniš:
                                 <table className="win-table" style={{ marginTop: 4 }}>
                                     <thead><tr><th>Stanica</th><th>Polasci</th><th>Ukloni sa linije</th></tr></thead>
                                     <tbody>
@@ -875,7 +875,7 @@ const OsmImportModal = ({ line, existingRoutes, lineStops, onClose, onImported }
                                                     <td>{count == null ? '…' : count < 0 ? '?' : count}</td>
                                                     <td>
                                                         <input type="checkbox" disabled={!!busy || count !== 0} checked={removes(extra)}
-                                                            title={count > 0 ? 'Ima polaske — ne može se ukloniti ovde' : count < 0 ? 'Broj polazaka nije učitan' : ''}
+                                                            title={count > 0 ? 'Ima polaske - ne može se ukloniti ovde' : count < 0 ? 'Broj polazaka nije učitan' : ''}
                                                             onChange={(e) => setRemoveChoice((c) => ({ ...c, [extra.index]: e.target.checked }))} />
                                                     </td>
                                                 </tr>
@@ -893,7 +893,7 @@ const OsmImportModal = ({ line, existingRoutes, lineStops, onClose, onImported }
                             </label>
                             {replaceRoute && (
                                 <select className="win-input" style={{ width: 'auto' }} value={routeTarget} disabled={!!busy} onChange={(e) => setRouteTarget(e.target.value)}>
-                                    <option value="">— Nova ruta —</option>
+                                    <option value="">- Nova ruta -</option>
                                     {existingRoutes.map((r) => <option key={r.id} value={r.id}>Zameni rutu #{r.id}</option>)}
                                 </select>
                             )}
@@ -1038,7 +1038,7 @@ const StopsTab = () => {
                     value={filterLineId}
                     onChange={e => setFilterLineId(e.target.value)}
                 >
-                    <option value="">— Sve stanice —</option>
+                    <option value="">- Sve stanice -</option>
                     {lines.map(l => (
                         <option key={l.id} value={l.id}>{l.number} – {l.lat_name}</option>
                     ))}
@@ -1066,8 +1066,8 @@ const StopsTab = () => {
                                     <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{s.id}</td>
                                     <td>{s.lat_name}</td>
                                     <td>{s.cyr_name}</td>
-                                    <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{s.lat ?? '—'}</td>
-                                    <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{s.lng ?? '—'}</td>
+                                    <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{s.lat ?? '-'}</td>
+                                    <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{s.lng ?? '-'}</td>
                                     <td>
                                         <span style={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
                                             <button className={winBtn} onClick={() => openEdit(s)}>Izmeni</button>
@@ -1222,9 +1222,9 @@ const AssignmentsTab = () => {
             <div>
                 <label className={winLabel}>Odaberi liniju</label>
                 <select className={winInput} value={selectedLineId} onChange={(e) => setSelectedLineId(e.target.value)}>
-                    <option value="">— izaberi liniju —</option>
+                    <option value="">- izaberi liniju -</option>
                     {lines.map((l) => (
-                        <option key={l.id} value={l.id}>{l.number} — {l.lat_name}</option>
+                        <option key={l.id} value={l.id}>{l.number} - {l.lat_name}</option>
                     ))}
                 </select>
             </div>
@@ -1266,7 +1266,7 @@ const AssignmentsTab = () => {
                         <div style={{ flex: 1 }}>
                             <label className={winLabel}>Dodaj stanicu na liniju</label>
                             <select className={winInput} value={addStopId} onChange={(e) => setAddStopId(e.target.value)}>
-                                <option value="">— izaberi stanicu —</option>
+                                <option value="">- izaberi stanicu -</option>
                                 {allStops.filter((s) => !assignedIds.has(s.id)).map((s) => (
                                     <option key={s.id} value={s.id}>{s.lat_name}</option>
                                 ))}
@@ -1386,16 +1386,16 @@ const DeparturesTab = () => {
                 <div>
                     <label className={winLabel}>Linija</label>
                     <select className={winInput} value={selectedLineId} onChange={(e) => setSelectedLineId(e.target.value)}>
-                        <option value="">— izaberi liniju —</option>
+                        <option value="">- izaberi liniju -</option>
                         {lines.map((l) => (
-                            <option key={l.id} value={l.id}>{l.number} — {l.lat_name}</option>
+                            <option key={l.id} value={l.id}>{l.number} - {l.lat_name}</option>
                         ))}
                     </select>
                 </div>
                 <div>
                     <label className={winLabel}>Stanica</label>
                     <select className={winInput} value={selectedAssignmentId} onChange={(e) => setSelectedAssignmentId(e.target.value)} disabled={!selectedLineId}>
-                        <option value="">— izaberi stanicu —</option>
+                        <option value="">- izaberi stanicu -</option>
                         {assignments.map((a) => (
                             <option key={a.id} value={a.id}>{a.stop_number}. {a.locations?.lat_name}</option>
                         ))}
@@ -1504,7 +1504,7 @@ const makeDot = (color) =>
 const midDot = makeDot(DOT_COLOR);
 const endDot = makeDot(END_COLOR);
 
-const fmtDistance = (m) => (m == null ? '—' : `${(m / 1000).toFixed(2)} km`);
+const fmtDistance = (m) => (m == null ? '-' : `${(m / 1000).toFixed(2)} km`);
 
 // Straight-line length of a [{lat,lng}] path, in meters.
 const pathLength = (pts) => {
@@ -1541,7 +1541,7 @@ const RoutesTab = () => {
     const { addToast } = useToast();
     const [lines, setLines] = useState([]);
     const [selectedLineId, setSelectedLineId] = useState('');
-    const [points, setPoints] = useState([]); // [{ lat, lng }] — straight-line route vertices
+    const [points, setPoints] = useState([]); // [{ lat, lng }] - straight-line route vertices
     const [mode, setMode] = useState('edit'); // 'edit' | 'delete'
     const [existing, setExisting] = useState([]);
     const [saveTarget, setSaveTarget] = useState('');
@@ -1636,7 +1636,7 @@ const RoutesTab = () => {
     };
 
     // Generate: use the current points as waypoints and replace them with a road-following
-    // path from OpenRouteService. Optional — skip it to keep straight lines between points.
+    // path from OpenRouteService. Optional - skip it to keep straight lines between points.
     const handleGenerate = async () => {
         if (points.length < 2) { addToast('Dodaj bar dve tačke.', 'error'); return; }
         if (points.length > 50) { addToast('Previše tačaka za generisanje (maks. 50). Prvo pojednostavi.', 'error'); return; }
@@ -1672,7 +1672,7 @@ const RoutesTab = () => {
 
     const handleRerouteStop = async (index) => {
         if (!baseRoute) {
-            addToast(existing.length ? 'Prvo otvori rutu koju menjaš (Uredi).' : 'Linija nema rutu — koristi „Generiši iz stanica”.', 'error');
+            addToast(existing.length ? 'Prvo otvori rutu koju menjaš (Uredi).' : 'Linija nema rutu - koristi „Generiši iz stanica”.', 'error');
             return;
         }
         setStopBusy(index);
@@ -1681,7 +1681,7 @@ const RoutesTab = () => {
             setPoints(coords.map(([lng, lat]) => ({ lat, lng })));
             setSaveTarget(baseRoute.id ?? '');
             setMode('edit');
-            if (warnings.length) addToast(`Ruta provedena, ali ${warnings[0]} — proveri pre čuvanja.`, 'error');
+            if (warnings.length) addToast(`Ruta provedena, ali ${warnings[0]} - proveri pre čuvanja.`, 'error');
             else addToast('Ruta provedena kroz stanicu. Proveri pa sačuvaj.', 'success');
         } catch (e) {
             addToast(`Greška: ${e.message}`, 'error');
@@ -1702,7 +1702,7 @@ const RoutesTab = () => {
             setMode('edit');
             const stubs = findStopStubs(path, lineStops).length;
             const how = guide ? 'prateći postojeću rutu' : 'najkraćim putem';
-            if (stubs) addToast(`Ruta generisana (${how}), ali kod ${stubs} stanica ulazi i vraća se — crveni krugovi.`, 'error');
+            if (stubs) addToast(`Ruta generisana (${how}), ali kod ${stubs} stanica ulazi i vraća se - crveni krugovi.`, 'error');
             else addToast(`Ruta generisana kroz ${stopCount} stanica (${how}). Proveri pa sačuvaj.`, 'success');
         } catch (e) {
             addToast(`Greška: ${e.message}`, 'error');
@@ -1763,7 +1763,7 @@ const RoutesTab = () => {
                 <label className={winLabel} style={{ marginBottom: 0 }}>Linija:</label>
                 <select className="win-input" style={{ width: 'auto', flex: 1 }} value={selectedLineId}
                     onChange={(e) => { setSelectedLineId(e.target.value); setLineStops([]); resetEditor(); }}>
-                    <option value="">— Izaberi liniju —</option>
+                    <option value="">- Izaberi liniju -</option>
                     {lines.map((l) => (
                         <option key={l.id} value={l.id}>{l.number} – {l.lat_name} ({l.direction})</option>
                     ))}
@@ -1774,7 +1774,7 @@ const RoutesTab = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <label className={winLabel} style={{ marginBottom: 0 }}>Kopiraj tačke sa linije:</label>
                     <select className="win-input" style={{ width: 'auto', flex: 1 }} value="" onChange={(e) => handleCopyFromLine(e.target.value)}>
-                        <option value="">— Izaberi liniju za kopiranje —</option>
+                        <option value="">- Izaberi liniju za kopiranje -</option>
                         {lines.filter((l) => String(l.id) !== String(selectedLineId)).map((l) => (
                             <option key={l.id} value={l.id}>{l.number} – {l.lat_name} ({l.direction})</option>
                         ))}
@@ -1815,12 +1815,12 @@ const RoutesTab = () => {
                     </label>
                     {offRouteCount > 0 && (
                         <span style={{ fontSize: 11, color: '#b35900', fontWeight: 'bold' }}>
-                            ⚠ Van rute (&gt; {OFF_ROUTE_M} m): {offRouteCount} — klikni narandžastu stanicu
+                            ⚠ Van rute (&gt; {OFF_ROUTE_M} m): {offRouteCount} - klikni narandžastu stanicu
                         </span>
                     )}
                     {stopStubs.length > 0 && (
                         <span style={{ fontSize: 11, color: '#a00000', fontWeight: 'bold' }}>
-                            ⚠ Slepi krak kod stanica: {stopStubs.map((i) => i + 1).join(', ')} — ruta ulazi do stanice i vraća se
+                            ⚠ Slepi krak kod stanica: {stopStubs.map((i) => i + 1).join(', ')} - ruta ulazi do stanice i vraća se
                         </span>
                     )}
                 </div>
@@ -1838,10 +1838,10 @@ const RoutesTab = () => {
                     : 'Klik na tačku = obriši je. (Prevlačenje i dalje pomera tačku.)'}
             </p>
             <p style={{ fontSize: 11, margin: 0, opacity: 0.75 }}>
-                Postavi par tačaka pa <b>Generiši rutu</b> da prati puteve — zatim po potrebi doradi tačke.
+                Postavi par tačaka pa <b>Generiši rutu</b> da prati puteve - zatim po potrebi doradi tačke.
                 Ili je nacrtaj ručno (prave linije) i sačuvaj bez generisanja.
                 Krugovi su stanice linije (narandžasti = van rute, crveni = ruta ulazi do stanice i vraća se):
-                klik na stanicu = provedi rutu kroz nju. „Generiši iz stanica” prati ulice trenutne rute — nacrtaj
+                klik na stanicu = provedi rutu kroz nju. „Generiši iz stanica” prati ulice trenutne rute - nacrtaj
                 grubo kojim ulicama ide autobus, pa generiši.
             </p>
 
@@ -1900,7 +1900,7 @@ const RoutesTab = () => {
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                 <label className={winLabel} style={{ marginBottom: 0 }}>Sačuvaj kao:</label>
                 <select className="win-input" style={{ width: 'auto' }} value={saveTarget} onChange={(e) => setSaveTarget(e.target.value)}>
-                    <option value="">— Nova ruta —</option>
+                    <option value="">- Nova ruta -</option>
                     {existing.map((r) => (
                         <option key={r.id} value={r.id}>Zameni rutu #{r.id}</option>
                     ))}
@@ -1913,7 +1913,7 @@ const RoutesTab = () => {
             {selectedLineId && (
                 <div>
                     <div style={{ fontSize: 11, fontWeight: 'bold', margin: '4px 0' }}>
-                        Postojeće rute {selectedLine ? `— ${selectedLine.number}` : ''} ({existing.length})
+                        Postojeće rute {selectedLine ? `- ${selectedLine.number}` : ''} ({existing.length})
                     </div>
                     {existing.length === 0 ? (
                         <p style={{ fontSize: 11, margin: 0 }}>Nema sačuvanih ruta za ovu liniju.</p>
