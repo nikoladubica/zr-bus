@@ -51,6 +51,7 @@ const PlaceSuggestions = ({ field, query, onPick, onDepartures }) => {
     const { t, name, lang, local } = useLanguage();
     const { stops, colors } = useMapNetwork();
     const places = useStore((state) => state.places);
+    const isDemo = useStore((state) => state.demoLocation !== null);
     const walkGraph = useStore((state) => state.walkGraph);
     const keyPlaces = useKeyPlaces();
     const addresses = useAddressIndex(query.trim().length >= 2);
@@ -65,7 +66,7 @@ const PlaceSuggestions = ({ field, query, onPick, onDepartures }) => {
     const sections = useMemo(() => {
         const out = [];
         if (field === 'from' && match(t('planner.myLocation'), ...ME_TERMS)) {
-            out.push({ key: 'me', rows: [{ key: 'me', param: 'me', icon: 'locate', me: true, title: t('planner.myLocation'), sub: t('planner.currentLocation') }] });
+            out.push({ key: 'me', rows: [{ key: 'me', param: 'me', icon: 'locate', me: true, title: t(isDemo ? 'demo.label' : 'planner.myLocation'), sub: t(isDemo ? 'demo.sub' : 'planner.currentLocation') }] });
         }
 
         const used = new Set();

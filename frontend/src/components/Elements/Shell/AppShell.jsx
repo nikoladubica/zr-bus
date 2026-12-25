@@ -4,6 +4,7 @@ import { MapProvider } from 'react-map-gl/maplibre';
 
 import ClientOnly from '../Map/ClientOnly';
 import DesktopChrome from './DesktopChrome';
+import LocationDialog from './LocationDialog';
 import MobileChrome from './MobileChrome';
 import { resolveShellRoute } from './shellRoutes';
 import useMediaQuery from '../../../hooks/useMediaQuery';
@@ -22,10 +23,12 @@ const AppShell = () => {
     const { pathname } = useLocation();
     const route = resolveShellRoute(pathname);
     const snapSheetTo = useStore((state) => state.snapSheetTo);
+    const stopDemoPicking = useStore((state) => state.stopDemoPicking);
 
     useEffect(() => {
+        stopDemoPicking();
         snapSheetTo(route.snap);
-    }, [route.key, route.snap, snapSheetTo]);
+    }, [route.key, route.snap, snapSheetTo, stopDemoPicking]);
 
     return (
         <MapProvider>
@@ -51,6 +54,8 @@ const AppShell = () => {
                         <Outlet />
                     </MobileChrome>
                 )}
+
+                <LocationDialog />
             </div>
         </MapProvider>
     );

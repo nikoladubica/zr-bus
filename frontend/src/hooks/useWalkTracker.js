@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { addFix, createFakeFeed, createPace, effectivePace, MAX_ACCURACY_M, WEAK_SIGNAL_MS } from '../utils/kreni';
+import { isInCityArea } from '../utils/cityArea';
+import { addFix, createDemoWalk, createFakeFeed, createPace, effectivePace, MAX_ACCURACY_M, WEAK_SIGNAL_MS } from '../utils/kreni';
 import useStore from '../store/client/useStore';
 
 const fakeParams = () => {
@@ -12,6 +13,14 @@ const fakeParams = () => {
         startM: Number(params.get('fakestart')) || 420,
         weakAfterMs: params.has('fakeweak') ? Number(params.get('fakeweak')) * 1000 : null,
     };
+};
+
+const demoWalkTo = (stop) => {
+    const { demoLocation, walkGraph } = useStore.getState();
+    if (!demoLocation) return null;
+    const end = [stop.lng, stop.lat];
+    const street = walkGraph?.path(demoLocation, stop) ?? [[demoLocation.lng, demoLocation.lat]];
+    return createDemoWalk([...street, end]);
 };
 
 const useWalkTracker = ({ stop, onResume }) => {
@@ -29,7 +38,8 @@ const useWalkTracker = ({ stop, onResume }) => {
 
     useEffect(() => {
         const fake = fakeParams();
-        if (!fake && (typeof navigator === 'undefined' || !navigator.geolocation)) {
+        const demoWalk = fake ? null : demoWalkTo(stop);
+        if (!fake && !demoWalk && (typeof navigator === 'undefined' || !navigator.geolocation)) {
             queueMicrotask(() => setPermission('unavailable'));
             return undefined;
         }
@@ -39,6 +49,11 @@ const useWalkTracker = ({ stop, onResume }) => {
 
         const onFix = (pos) => {
             const { latitude, longitude, accuracy, speed } = pos.coords;
+            if (!fake && !isInCityArea(latitude, longitude)) {
+                setPermission('outside');
+                setCurrentLocation(latitude, longitude);
+                return;
+            }
             if (accuracy != null && accuracy > MAX_ACCURACY_M) return;
             lastGoodRef.current = Date.now();
             setWeak(false);
@@ -57,6 +72,10 @@ const useWalkTracker = ({ stop, onResume }) => {
             lastGoodRef.current = Date.now();
             if (fake) {
                 stopWatch = createFakeFeed(stop, fake)(onFix);
+                return;
+            }
+            if (demoWalk) {
+                stopWatch = demoWalk(onFix);
                 return;
             }
             const id = navigator.geolocation.watchPosition(onFix, onError, {
@@ -107,6 +126,9 @@ const useWalkTracker = ({ stop, onResume }) => {
             endWatch();
             wakeLock?.release().catch(() => {});
             wakeLock = null;
+            // The demo walk moved the marker; put it back where the visitor placed it.
+            const { demoLocation } = useStore.getState();
+            if (demoLocation) setCurrentLocation(demoLocation.lat, demoLocation.lng);
         };
     }, [stop, setCurrentLocation]);
 

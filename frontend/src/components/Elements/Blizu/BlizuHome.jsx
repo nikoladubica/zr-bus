@@ -56,6 +56,8 @@ const BlizuHome = () => {
     const currentLocation = useStore((state) => state.currentLocation);
     const geoError = useStore((state) => state.geoError);
     const getCurrentLocation = useStore((state) => state.getCurrentLocation);
+    const locationOutside = useStore((state) => state.locationOutside);
+    const startDemoPicking = useStore((state) => state.startDemoPicking);
     const selectedStopId = useStore((state) => state.selectedStopId);
     const openStop = useStore((state) => state.fetchStopDepartures);
     const closeStop = useStore((state) => state.clearSelectedStop);
@@ -98,6 +100,7 @@ const BlizuHome = () => {
 
     let locationState = 'pending';
     if (me) locationState = ranked.length && ranked[0].meters > FAR_AWAY_M ? 'outside' : 'ready';
+    else if (locationOutside) locationState = 'outside';
     else if (geoError) locationState = 'denied';
     const usable = locationState === 'ready';
 
@@ -188,9 +191,11 @@ const BlizuHome = () => {
 
         const points = [[Number(target.location.lng), Number(target.location.lat)]];
         if (usable) points.push([me.lng, me.lat]);
-        const timer = setTimeout(() => mapView.fit(bboxOf(points)), 350);
+        // Nobody chose the fallback stop, so show the city instead of zooming in on it.
+        const overview = activeId === fallbackId && focusedId == null && selectedStopId == null;
+        const timer = setTimeout(() => mapView.fit(overview ? 'core' : bboxOf(points)), 350);
         return () => clearTimeout(timer);
-    }, [activeId, usable, me, stopsById, metersTo]);
+    }, [activeId, fallbackId, focusedId, selectedStopId, usable, me, stopsById, metersTo]);
 
     useEffect(
         () => () => {
@@ -241,6 +246,7 @@ const BlizuHome = () => {
                     value={focusedId}
                     onPick={pickStop}
                     onRetry={getCurrentLocation}
+                    onDemo={startDemoPicking}
                 />
             )}
 

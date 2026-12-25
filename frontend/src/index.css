@@ -14,6 +14,8 @@
     --accent-ink: #ffffff;
     --accent-soft: #eaf0ff;
     --focus: #2f5bff;
+    --notice: #ffd34d;
+    --notice-ink: #1d1a05;
     --soon: #c2410c;
     --ok: #0d7a3c;
     --bad: #d92d20;
@@ -62,6 +64,8 @@
     --color-accent: var(--accent);
     --color-accent-ink: var(--accent-ink);
     --color-accent-soft: var(--accent-soft);
+    --color-notice: var(--notice);
+    --color-notice-ink: var(--notice-ink);
     --color-soon: var(--soon);
     --color-ok: var(--ok);
     --color-bad: var(--bad);

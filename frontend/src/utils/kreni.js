@@ -107,6 +107,35 @@ export const kreniFromDeparture = (departure, stopsById) => {
     };
 };
 
+// Walks along `path` ([[lng, lat], …]) at a steady pace, in the shape of the Geolocation API.
+export const createDemoWalk = (path, { paceMPerMin = WALK_M_PER_MIN, accuracy = 8 } = {}) => {
+    const startedAt = Date.now();
+    const points = path.map(([lng, lat]) => ({ lat, lng }));
+
+    const pointAt = (walked) => {
+        let left = walked;
+        for (let i = 1; i < points.length; i += 1) {
+            const [from, to] = [points[i - 1], points[i]];
+            const length = metersBetween(from, to);
+            if (left < length) {
+                const share = left / length;
+                return { lat: from.lat + (to.lat - from.lat) * share, lng: from.lng + (to.lng - from.lng) * share };
+            }
+            left -= length;
+        }
+        return points[points.length - 1];
+    };
+
+    return (emit) => {
+        const step = () => {
+            const { lat, lng } = pointAt((paceMPerMin * (Date.now() - startedAt)) / 60000);
+            emit({ coords: { latitude: lat, longitude: lng, accuracy, speed: null }, timestamp: Date.now() });
+        };
+        const timer = setInterval(step, 1000);
+        return () => clearInterval(timer);
+    };
+};
+
 export const createFakeFeed = (stop, { startM = 420, paceMPerMin = 80, accuracy = 12, weakAfterMs = null } = {}) => {
     const startedAt = Date.now();
     const mPerDegLat = 111320;

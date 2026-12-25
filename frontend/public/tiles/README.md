@@ -9,7 +9,7 @@ The Home map reads it directly through HTTP range requests (`pmtiles:///tiles/zr
 - Max zoom: 15 (MapLibre overzooms beyond that)
 - Size: ~4.4 MB
 
-If you change the bbox, also update `TILES_BOUNDS` in `src/components/Elements/Map/mapStyles.js`.
+If you change the bbox, also update `CITY_BOUNDS` in `src/utils/cityArea.js`.
 
 ## Regenerate
 

@@ -20,6 +20,7 @@ const usePlaceResolver = (params = []) => {
     const { stopsById } = useMapNetwork();
     const places = useStore((state) => state.places);
     const currentLocation = useStore((state) => state.currentLocation);
+    const isDemo = useStore((state) => state.demoLocation !== null);
 
     const savedLabel = useCallback((place) => {
         const key = placeLabelKey(place);
@@ -60,7 +61,7 @@ const usePlaceResolver = (params = []) => {
                 kind: 'me',
                 lat: known ? Number(currentLocation.lat) : null,
                 lng: known ? Number(currentLocation.lng) : null,
-                label: t('planner.myLocation'),
+                label: t(isDemo ? 'demo.label' : 'planner.myLocation'),
                 icon: 'locate',
                 pending: !known,
             };
@@ -87,7 +88,7 @@ const usePlaceResolver = (params = []) => {
         }
         const saved = places.find((item) => placeTargetParam(item) === pointParam(parsed.lat, parsed.lng));
         return resolvePoint(parsed.lat, parsed.lng, saved ? savedLabel(saved) : t('planner.pointOnMap'), saved ? placeIcon(saved) : 'pin');
-    }, [addresses, currentLocation, lang, places, resolvePoint, resolveStop, savedLabel, t]);
+    }, [addresses, currentLocation, isDemo, lang, places, resolvePoint, resolveStop, savedLabel, t]);
 };
 
 export default usePlaceResolver;
