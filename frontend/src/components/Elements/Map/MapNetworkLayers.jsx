@@ -14,6 +14,9 @@ const NUMBER = ['get', 'number'];
 const DIRECTION = ['coalesce', ['get', 'direction'], ''];
 const ROUND = { 'line-join': 'round', 'line-cap': 'round' };
 
+// Full size from z12 up; smaller below it so the city does not collapse into a blob when zoomed out.
+const byZoom = (size) => ['interpolate', ['linear'], ['zoom'], 10, ['*', 0.45, size], 12, size];
+
 const MapNetworkLayers = ({ network, stopsOnLine }) => {
     const { theme } = useTheme();
     const colors = MAP_COLORS[theme === 'dark' ? 'dark' : 'light'];
@@ -72,28 +75,28 @@ const MapNetworkLayers = ({ network, stopsOnLine }) => {
                 type: 'line',
                 filter: solidFilter,
                 layout: ROUND,
-                paint: { 'line-color': colors.casing, 'line-width': casingWidth, 'line-opacity': casingOpacity },
+                paint: { 'line-color': colors.casing, 'line-width': byZoom(casingWidth), 'line-opacity': casingOpacity },
             },
             color: {
                 id: 'network-color',
                 type: 'line',
                 filter: solidFilter,
                 layout: ROUND,
-                paint: { 'line-color': ['get', 'color'], 'line-width': width, 'line-opacity': colorOpacity },
+                paint: { 'line-color': ['get', 'color'], 'line-width': byZoom(width), 'line-opacity': colorOpacity },
             },
             dashed: {
                 id: 'network-dashed',
                 type: 'line',
                 filter: ['all', isSel, ['==', DIRECTION, otherDirection]],
                 layout: ROUND,
-                paint: { 'line-color': ['get', 'color'], 'line-width': 6, 'line-dasharray': [1, 7], 'line-opacity': 1 },
+                paint: { 'line-color': ['get', 'color'], 'line-width': byZoom(6), 'line-dasharray': [1, 7], 'line-opacity': 1 },
             },
             highlight: {
                 id: 'network-highlight',
                 type: 'line',
                 filter: ['all', isHl, ['!=', DIRECTION, 'B']],
                 layout: ROUND,
-                paint: { 'line-color': ['get', 'color'], 'line-width': 4.5, 'line-opacity': 1 },
+                paint: { 'line-color': ['get', 'color'], 'line-width': byZoom(4.5), 'line-opacity': 1 },
             },
             hit: {
                 id: HIT_LAYER_ID,
@@ -106,10 +109,10 @@ const MapNetworkLayers = ({ network, stopsOnLine }) => {
                 id: STOPS_LAYER_ID,
                 type: 'circle',
                 paint: {
-                    'circle-radius': ['case', isStopFocused, 9, sel ? ['case', onLine, 6, ['boolean', ['get', 'hub'], false], 6.5, 3.6] : ['case', ['boolean', ['get', 'hub'], false], 6.5, 3.6]],
+                    'circle-radius': byZoom(['case', isStopFocused, 9, sel ? ['case', onLine, 6, ['boolean', ['get', 'hub'], false], 6.5, 3.6] : ['case', ['boolean', ['get', 'hub'], false], 6.5, 3.6]]),
                     'circle-color': ['case', isStopFocused, colors.accent, colors.surface],
                     'circle-stroke-color': ['case', isStopFocused, colors.surface, sel && stopsOnLine.color ? ['case', onLine, stopsOnLine.color, colors.ink] : colors.ink],
-                    'circle-stroke-width': ['case', isStopFocused, 3, sel ? ['case', onLine, 3, ['boolean', ['get', 'hub'], false], 2.6, 1.6] : ['case', ['boolean', ['get', 'hub'], false], 2.6, 1.6]],
+                    'circle-stroke-width': byZoom(['case', isStopFocused, 3, sel ? ['case', onLine, 3, ['boolean', ['get', 'hub'], false], 2.6, 1.6] : ['case', ['boolean', ['get', 'hub'], false], 2.6, 1.6]]),
                     'circle-opacity': sel ? ['case', isStopFocused, 1, onLine, 1, 0.35] : dim ?? 1,
                     'circle-stroke-opacity': sel ? ['case', isStopFocused, 1, onLine, 1, 0.35] : dim ?? 1,
                 },

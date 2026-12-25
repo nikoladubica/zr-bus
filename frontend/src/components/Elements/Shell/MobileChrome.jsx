@@ -5,6 +5,7 @@ import LanguageMenu from '../LanguageMenu';
 import DemoPickBanner from './DemoPickBanner';
 import LocationPill from './LocationPill';
 import LogoMark from './LogoMark';
+import MapRetryNotice from './MapRetryNotice';
 import SimulationNotice from './SimulationNotice';
 import BottomSheet from '../../UI/BottomSheet';
 import { Icon } from '../../UI';
@@ -80,6 +81,8 @@ const MobileChrome = ({ children }) => {
                 style={{ top: topInset }}
             >
                 <DemoPickBanner />
+                {/* On its own it stays below the map attribution. */}
+                <MapRetryNotice className="mt-2.5 first:mt-[38px]" />
                 <SimulationNotice covered={isFull} />
             </div>
 

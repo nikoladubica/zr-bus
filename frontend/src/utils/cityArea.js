@@ -1,7 +1,7 @@
 import { position } from './enums';
 
-// Zrenjanin and the nearest villages. Must match the bbox the .pmtiles file was extracted with
-// (see public/tiles/README.md): anything outside it cannot be drawn on the map.
+// Zrenjanin and the nearest villages: who counts as being in the city. The map itself reaches further
+// (`TILES_BOUNDS` in Map/mapStyles.js), so widening that must not widen this.
 export const CITY_BOUNDS = [[20.28, 45.28], [20.50, 45.46]];
 
 export const CITY_CENTER = position;

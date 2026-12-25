@@ -3,14 +3,17 @@ import { Outlet, useLocation } from 'react-router';
 import { MapProvider } from 'react-map-gl/maplibre';
 
 import ClientOnly from '../Map/ClientOnly';
+import loadMap from '../Map/loadMap';
+import MapBoundary from '../Map/MapBoundary';
 import DesktopChrome from './DesktopChrome';
 import LocationDialog from './LocationDialog';
+import MapRetryNotice from './MapRetryNotice';
 import MobileChrome from './MobileChrome';
 import { resolveShellRoute } from './shellRoutes';
 import useMediaQuery from '../../../hooks/useMediaQuery';
 import useStore from '../../../store/client/useStore';
 
-const Map = lazy(() => import('../Map/Map'));
+const Map = lazy(loadMap);
 
 const MapFallback = () => (
     <div className="w-full h-full flex items-center justify-center bg-surface-2">
@@ -36,15 +39,22 @@ const AppShell = () => {
                 <div className="absolute inset-0">
                     <ClientOnly fallback={<MapFallback />}>
                         {() => (
-                            <Suspense fallback={<MapFallback />}>
-                                <Map />
-                            </Suspense>
+                            <MapBoundary>
+                                <Suspense fallback={<MapFallback />}>
+                                    <Map />
+                                </Suspense>
+                            </MapBoundary>
                         )}
                     </ClientOnly>
                 </div>
 
                 {pathname === '/kreni' ? (
-                    <Outlet />
+                    <>
+                        <Outlet />
+                        <div className="absolute z-[5] left-3.5 right-[72px] top-[calc(env(safe-area-inset-top,0px)+7.25rem)] flex">
+                            <MapRetryNotice />
+                        </div>
+                    </>
                 ) : isDesktop ? (
                     <DesktopChrome route={route}>
                         <Outlet />
