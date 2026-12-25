@@ -15,7 +15,7 @@ const DAY_TYPES = ['workday', 'saturday', 'sunday'];
 
 const destLabel = (name, direction) => {
     if (!name) return '';
-    const parts = name.split(/\s*[–--]\s*/);
+    const parts = name.split(/\s*[–\u2014-]\s*/);
     if (parts.length < 2) return name;
     return direction === 'A' ? parts[parts.length - 1].trim() : parts[0].trim();
 };
