@@ -267,6 +267,11 @@ const messages = {
     'map.line': { lat: 'Linija', en: 'Line' },
     'map.canvasLabel': { lat: 'Mapa autobuskih linija i stanica u Zrenjaninu. Isti sadržaj je dostupan u panelu.', en: 'Map of bus lines and stops in Zrenjanin. The same content is available in the panel.' },
     'map.lineCount': { lat: '{n} lin.', en: '{n} lines' },
+    'map.retrying': { lat: 'Mapa se ne učitava u potpunosti. Pokušavamo ponovo…', en: 'The map is not fully loaded. Trying again…' },
+    'map.retryNow': { lat: 'Pokušaj odmah', en: 'Try now' },
+    'map.failedTitle': { lat: 'Mapa nije učitana', en: 'The map did not load' },
+    'map.failedBody': { lat: 'Proverite internet vezu i pokušajte ponovo. Red vožnje i planer rade i bez mape.', en: 'Check your connection and try again. Timetables and the planner work without the map.' },
+    'map.reload': { lat: 'Pokušaj ponovo', en: 'Try again' },
     'map.northUp': { lat: 'Sever gore, 2D prikaz', en: 'North up, 2D view' },
 
     'about.eyebrow': { lat: 'O aplikaciji', en: 'About the app' },

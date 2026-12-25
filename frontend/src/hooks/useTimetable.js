@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 
+import useRetry from './useRetry';
 import useStore from '../store/client/useStore';
 
 const useTimetable = (day) => {
@@ -14,6 +15,8 @@ const useTimetable = (day) => {
     const retry = useCallback(() => {
         if (day) fetchTimetable(day);
     }, [day, fetchTimetable]);
+
+    useRetry(Boolean(day) && !timetable, retry);
 
     return { timetable, status, retry };
 };

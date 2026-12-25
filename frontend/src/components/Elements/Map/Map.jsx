@@ -5,6 +5,8 @@ import { useLocation } from 'react-router';
 
 import MapBusLayer, { BUS_HIT_LAYER_ID, BUS_LAYER_ID } from './MapBusLayer';
 import MapCameraControls from './MapCameraControls';
+import MapContextGuard from './MapContextGuard';
+import MapFailed from './MapFailed';
 import MapFit from './MapFit';
 import MapHoverTips from './MapHoverTips';
 import MapJourneyLayer from './MapJourneyLayer';
@@ -12,12 +14,22 @@ import MapLabels from './MapLabels';
 import MapNetworkLayers, { HIT_LAYER_ID, STOPS_LAYER_ID } from './MapNetworkLayers';
 import MapStopPopup from './MapStopPopup';
 import MapUserLayer from './MapUserLayer';
-import { getHomeStyle, maplibregl, MIN_ZOOM, ORBIT_PITCH_SPEED, ORBIT_ROTATE_SPEED, TILES_BOUNDS } from './mapStyles';
+import {
+    BASEMAP_SOURCE_ID,
+    getHomeStyle,
+    maplibregl,
+    MIN_ZOOM,
+    ORBIT_PITCH_SPEED,
+    ORBIT_ROTATE_SPEED,
+    reloadBasemap,
+    TILES_BOUNDS,
+} from './mapStyles';
 import { CITY_BOUNDS } from '../../../utils/cityArea';
 import { buildSampleJourney } from '../../../utils/sampleJourney';
 import { position } from '../../../utils/enums';
 import useMapNetwork from '../../../hooks/useMapNetwork';
 import useMediaQuery from '../../../hooks/useMediaQuery';
+import useRetry from '../../../hooks/useRetry';
 import useStore from '../../../store/client/useStore';
 import useLanguage from '../../../hooks/useLanguage';
 import { useTheme } from '../../../context/ThemeContext.jsx';
@@ -26,6 +38,12 @@ const INTERACTIVE_LAYERS = [BUS_LAYER_ID, BUS_HIT_LAYER_ID, STOPS_LAYER_ID, HIT_
 const BUS_LAYERS = [BUS_LAYER_ID, BUS_HIT_LAYER_ID];
 const BUS_POPUP_OFFSET_Y = 60;
 const LINE_HOVER_LAYERS = [...BUS_LAYERS, HIT_LAYER_ID];
+
+const MAX_REBUILDS = 3;
+const BASEMAP_CHECK_MS = 500;
+const BASEMAP_CHECKS = 40;
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const Map = ({ onStopClick, onLineClick }) => {
     const { t } = useLanguage();
@@ -36,8 +54,8 @@ const Map = ({ onStopClick, onLineClick }) => {
     const fetchLines = useStore((state) => state.fetchLines);
     const getCurrentLocation = useStore((state) => state.getCurrentLocation);
     const fetchStopDepartures = useStore((state) => state.fetchStopDepartures);
-    const isLoading = useStore((state) => state.isLoading);
-    const error = useStore((state) => state.error);
+    const linesFailed = useStore((state) => state.error);
+    const stopsFailed = useStore((state) => state.stopsError);
     const demoPicking = useStore((state) => state.demoPicking);
     const setDemoLocation = useStore((state) => state.setDemoLocation);
     const fetchAllLinesLocations = useStore((state) => state.fetchAllLinesLocations);
@@ -71,10 +89,67 @@ const Map = ({ onStopClick, onLineClick }) => {
         });
     }, [mapCenter, mapZoom]);
 
+    const [mapKey, setMapKey] = useState(0);
+    const [graphicsFailed, setGraphicsFailed] = useState(false);
+    const [basemapFailed, setBasemapFailed] = useState(false);
+    const rebuildsRef = useRef(0);
+    const rebuildTimerRef = useRef(null);
+    const basemapErrorRef = useRef(false);
+
+    useEffect(() => () => clearTimeout(rebuildTimerRef.current), []);
+
+    const rebuildMap = useCallback(() => {
+        if (rebuildsRef.current >= MAX_REBUILDS) {
+            setGraphicsFailed(true);
+            return;
+        }
+        rebuildsRef.current += 1;
+        clearTimeout(rebuildTimerRef.current);
+        rebuildTimerRef.current = setTimeout(() => setMapKey((key) => key + 1), 500 * rebuildsRef.current);
+    }, []);
+
     const handleLoad = useCallback(
-        (event) => event.target.getCanvas().setAttribute('aria-label', t('map.canvasLabel')),
+        (event) => {
+            rebuildsRef.current = 0;
+            event.target.getCanvas().setAttribute('aria-label', t('map.canvasLabel'));
+        },
         [t],
     );
+
+    const handleError = useCallback((event) => {
+        if (!event.target) {
+            rebuildMap();
+        } else if (event.sourceId === BASEMAP_SOURCE_ID) {
+            basemapErrorRef.current = true;
+            setBasemapFailed(true);
+        }
+        console.error(event.error);
+    }, [rebuildMap]);
+
+    const retryBasemap = useCallback(async () => {
+        const map = mapRef.current?.getMap();
+        if (!map?.style) return;
+        basemapErrorRef.current = false;
+        reloadBasemap(map);
+        for (let i = 0; i < BASEMAP_CHECKS; i += 1) {
+            await wait(BASEMAP_CHECK_MS);
+            if (basemapErrorRef.current || mapRef.current?.getMap() !== map || !map.style) return;
+            if (map.isSourceLoaded(BASEMAP_SOURCE_ID)) {
+                setBasemapFailed(false);
+                return;
+            }
+        }
+    }, []);
+
+    const retryFailed = useCallback(
+        () => Promise.all([
+            linesFailed && fetchLines(),
+            stopsFailed && fetchAllLinesLocations(),
+            basemapFailed && retryBasemap(),
+        ]),
+        [linesFailed, stopsFailed, basemapFailed, fetchLines, fetchAllLinesLocations, retryBasemap],
+    );
+    const { tries, retryNow } = useRetry(linesFailed || stopsFailed || basemapFailed, retryFailed);
 
     const network = useMapNetwork();
     const { stops, stopsById } = network;
@@ -174,33 +249,12 @@ const Map = ({ onStopClick, onLineClick }) => {
         useStore.getState().requestMapFit('journey');
     }, [data, allLinesLocations, network.colors, setMapView]);
 
-    if (isLoading && data.length === 0) {
-        return (
-            <div className="w-full h-full flex items-center justify-center dark:bg-white/5 bg-black/5">
-                <div className="flex flex-col items-center gap-3">
-                    <div className="w-8 h-8 rounded-full border-2 dark:border-white/20 border-black/20 border-t-transparent animate-spin" />
-                    <span className="text-sm dark:text-white/50 text-gray-500">
-                        {t('common.loading')}
-                    </span>
-                </div>
-            </div>
-        );
-    }
-
-    if (error) {
-        return (
-            <div className="w-full h-full flex items-center justify-center dark:bg-red-900/20 bg-red-50">
-                <div className="flex flex-col items-center gap-2 text-center px-6">
-                    <span className="text-2xl">⚠</span>
-                    <p className="text-sm font-medium dark:text-red-300 text-red-600">{error}</p>
-                </div>
-            </div>
-        );
-    }
+    if (graphicsFailed) return <MapFailed />;
 
     return (
         <div className="home-map relative w-full h-full">
             <MapGL
+                key={mapKey}
                 ref={mapRef}
                 mapLib={maplibregl}
                 rotateSpeed={ORBIT_ROTATE_SPEED}
@@ -223,10 +277,12 @@ const Map = ({ onStopClick, onLineClick }) => {
                 onMouseLeave={handleMouseLeave}
                 onClick={handleClick}
                 onLoad={handleLoad}
+                onError={handleError}
             >
                 <AttributionControl compact position="top-right" />
                 <ScaleControl unit="metric" position="bottom-right" />
                 <MapCameraControls />
+                <MapContextGuard onLost={rebuildMap} />
                 <MapFit stops={stops} />
 
                 <MapNetworkLayers network={network} stopsOnLine={lineStops} />
@@ -242,6 +298,22 @@ const Map = ({ onStopClick, onLineClick }) => {
 
                 <MapUserLayer stopsById={stopsById} />
             </MapGL>
+
+            {tries > 0 && (
+                <div
+                    role="status"
+                    className="absolute z-[5] left-3.5 top-[calc(env(safe-area-inset-top,0px)+7.25rem)] max-w-[calc(100%-5.5rem)] lg:left-[calc(50%+218px)] lg:top-[84px] lg:-translate-x-1/2 lg:max-w-[360px] flex items-center gap-2 rounded-control bg-warn-soft pl-3 text-left text-warn shadow-pop-sm"
+                >
+                    <span className="flex-1 py-2 text-[13px] font-bold">{t('map.retrying')}</span>
+                    <button
+                        type="button"
+                        onClick={retryNow}
+                        className="flex-none min-h-11 px-3 border-0 bg-transparent text-[13px] font-extrabold text-warn underline cursor-pointer"
+                    >
+                        {t('map.retryNow')}
+                    </button>
+                </div>
+            )}
 
         </div>
     );

@@ -7,6 +7,9 @@ const safeLocalStorage = typeof localStorage !== 'undefined' ? localStorage : { 
 
 const BUSES_KEY = 'zrbus_buses_shown';
 
+// A request that hangs on a weak connection must fail, or nothing retries it.
+const requestTimeout = () => AbortSignal.timeout?.(20000);
+
 const loadFavourites = () => {
     try {
         const parsed = JSON.parse(safeLocalStorage.getItem('favourites'));
@@ -44,7 +47,8 @@ const createLineSlice = (set, get) => ({
     selectedBusId: null,
     selectedBusLine: null,
     isLoading: false,
-    error: null,
+    error: false,
+    stopsError: false,
     mapCenter: position || { lat: null, lng: null },
     mapZoom: 13,
     mapIs3d: false,
@@ -83,7 +87,7 @@ const createLineSlice = (set, get) => ({
         set((state) => ({ timetableStatus: { ...state.timetableStatus, [day]: 'loading' } }));
         const request = (async () => {
             try {
-                const response = await fetch(`${TIMETABLE}?day=${day}`);
+                const response = await fetch(`${TIMETABLE}?day=${day}`, { signal: requestTimeout() });
                 if (!response.ok) throw new Error(response.status);
                 const data = await response.json();
                 set((state) => ({
@@ -191,20 +195,20 @@ const createLineSlice = (set, get) => ({
 
     fetchAllLinesLocations: async () => {
         try {
-            const response = await fetch(`${LINES_LOCATIONS}?category=city`);
+            const response = await fetch(`${LINES_LOCATIONS}?category=city`, { signal: requestTimeout() });
             if (!response.ok) throw new Error(response.status);
             const data = await response.json();
             const cityData = data.filter((e) => (e.lines?.category ?? 'city') === 'city');
-            set({ allLinesLocations: cityData });
+            set({ allLinesLocations: cityData, stopsError: false });
         } catch {
-            // Silent failure - home sheet degrades gracefully
+            set({ stopsError: true });
         }
     },
 
     fetchLines: async () => {
-        set({ isLoading: true, error: null });
+        set({ isLoading: true });
         try {
-            const response = await fetch(`${LINES_ROUTES}?category=city`);
+            const response = await fetch(`${LINES_ROUTES}?category=city`, { signal: requestTimeout() });
             if (!response.ok) throw new Error(response.status);
             const structured = await response.json();
 
@@ -257,9 +261,9 @@ const createLineSlice = (set, get) => ({
                 if (!element) return false;
                 return (element[0]?.category ?? 'city') === 'city';
             });
-            set({ data: cityOnly, isLoading: false });
+            set({ data: cityOnly, isLoading: false, error: false });
         } catch {
-            set({ error: 'Nije moguće učitati linije. Proverite konekciju.', isLoading: false });
+            set({ error: true, isLoading: false });
         }
     },
     fetchStopDepartures: (locationId) => {

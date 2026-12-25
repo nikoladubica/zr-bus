@@ -1,4 +1,4 @@
-import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching';
+import { precacheAndRoute, cleanupOutdatedCaches, matchPrecache } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { StaleWhileRevalidate } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
@@ -8,12 +8,34 @@ precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
 const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const apiOrigin = new URL(apiBase).origin;
+const { origin: apiOrigin, pathname: apiPathname } = new URL(apiBase, self.location.origin);
+const apiPath = apiPathname.replace(/\/?$/, '/');
+
+// Replaced 'api-data', which also kept pages: in production the API shares the site's origin.
+const API_CACHE = 'api-responses';
+
+// A new version takes over at once; a page still on the old one recovers through reloadOnce (index.html).
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => {
+  event.waitUntil(Promise.all([self.clients.claim(), caches.delete('api-data')]));
+});
+
+// Always fresh: a cached page points to script files that the next deploy deletes, and then no map or app starts.
+registerRoute(
+  ({ request }) => request.mode === 'navigate',
+  async ({ request }) => {
+    try {
+      return await fetch(request);
+    } catch {
+      return (await matchPrecache('index.html')) ?? Response.error();
+    }
+  }
+);
 
 registerRoute(
-  ({ url }) => url.origin === apiOrigin,
+  ({ url }) => url.origin === apiOrigin && url.pathname.startsWith(apiPath),
   new StaleWhileRevalidate({
-    cacheName: 'api-data',
+    cacheName: API_CACHE,
     plugins: [
       new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 7 }),
       new CacheableResponsePlugin({ statuses: [0, 200] }),
