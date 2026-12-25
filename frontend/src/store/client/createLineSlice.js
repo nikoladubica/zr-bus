@@ -49,6 +49,7 @@ const createLineSlice = (set, get) => ({
     isLoading: false,
     error: false,
     stopsError: false,
+    basemapFailed: false,
     mapCenter: position || { lat: null, lng: null },
     mapZoom: 13,
     mapIs3d: false,
@@ -154,6 +155,7 @@ const createLineSlice = (set, get) => ({
         set({ busesShown, simNoticeSeen: false });
         if (!busesShown) get().selectBus(null);
     },
+    setBasemapFailed: (basemapFailed) => set({ basemapFailed }),
     dismissSimNotice: () => set({ simNoticeSeen: true }),
 
     // Switching the city on or off tilts or flattens the map; tilting the map never switches the city.

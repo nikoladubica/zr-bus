@@ -56,8 +56,10 @@ const SimulationNotice = ({ covered = false }) => {
     const dismiss = useStore((state) => state.dismissSimNotice);
     const city3d = useStore((state) => state.city3d);
     const busy = useStore((state) => state.locationPrompt || Boolean(state.demoPicking));
+    // The map's retry notice takes the same place and matters more.
+    const mapFailing = useStore((state) => state.error || state.stopsError || state.basemapFailed);
 
-    const visible = busesShown && !seen && !busy && !covered && simulation;
+    const visible = busesShown && !seen && !busy && !mapFailing && !covered && simulation;
 
     return (
         <div role="status" className={visible ? 'w-full max-w-[440px]' : 'sr-only'}>

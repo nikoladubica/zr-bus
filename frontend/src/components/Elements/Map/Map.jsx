@@ -91,7 +91,8 @@ const Map = ({ onStopClick, onLineClick }) => {
 
     const [mapKey, setMapKey] = useState(0);
     const [graphicsFailed, setGraphicsFailed] = useState(false);
-    const [basemapFailed, setBasemapFailed] = useState(false);
+    const basemapFailed = useStore((state) => state.basemapFailed);
+    const setBasemapFailed = useStore((state) => state.setBasemapFailed);
     const rebuildsRef = useRef(0);
     const rebuildTimerRef = useRef(null);
     const basemapErrorRef = useRef(false);
@@ -124,7 +125,7 @@ const Map = ({ onStopClick, onLineClick }) => {
             setBasemapFailed(true);
         }
         console.error(event.error);
-    }, [rebuildMap]);
+    }, [rebuildMap, setBasemapFailed]);
 
     const retryBasemap = useCallback(async () => {
         const map = mapRef.current?.getMap();
@@ -139,7 +140,7 @@ const Map = ({ onStopClick, onLineClick }) => {
                 return;
             }
         }
-    }, []);
+    }, [setBasemapFailed]);
 
     const retryFailed = useCallback(
         () => Promise.all([
