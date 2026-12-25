@@ -158,7 +158,7 @@ async function fetchLoaderData(routePath) {
 }
 
 const TITLE_RE = /<title[^>]*>[\s\S]*?<\/title>/gi;
-const META_HELMET_RE = /<meta\s+(?:name="(?:description|robots|twitter:[^"]+)"|property="(?:og:[^"]+)")[^/]*/gi;
+const META_HELMET_RE = /<meta\s+(?:name="(?:description|robots|twitter:[^"]+)"|property="(?:og:[^"]+)")[^>]*>/gi;
 const CANONICAL_LINK_RE = /<link\s[^>]*rel="canonical"[^>]*\/?>/gi;
 const JSON_LD_RE = /<script\s[^>]*type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/gi;
 
@@ -169,10 +169,7 @@ function extractAndStripHeadTags(html) {
     TITLE_RE.lastIndex = 0;
     while ((t = TITLE_RE.exec(html)) !== null) tags.push(t[0]);
     META_HELMET_RE.lastIndex = 0;
-    while ((t = META_HELMET_RE.exec(html)) !== null) {
-        const tag = t[0].endsWith('/>') ? t[0] : t[0] + '/>';
-        tags.push(tag);
-    }
+    while ((t = META_HELMET_RE.exec(html)) !== null) tags.push(t[0]);
     CANONICAL_LINK_RE.lastIndex = 0;
     while ((t = CANONICAL_LINK_RE.exec(html)) !== null) tags.push(t[0]);
     JSON_LD_RE.lastIndex = 0;
