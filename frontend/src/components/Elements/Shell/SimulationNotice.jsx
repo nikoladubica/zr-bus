@@ -56,7 +56,7 @@ const SimulationNotice = ({ covered = false }) => {
     const dismiss = useStore((state) => state.dismissSimNotice);
     const city3d = useStore((state) => state.city3d);
     const busy = useStore((state) => state.locationPrompt || Boolean(state.demoPicking));
-    // The map's retry notice takes the same place and matters more.
+    // The map's retry notice matters more, and two notices would hide too much of a phone's map.
     const mapFailing = useStore((state) => state.error || state.stopsError || state.basemapFailed);
 
     const visible = busesShown && !seen && !busy && !mapFailing && !covered && simulation;

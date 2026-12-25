@@ -50,6 +50,8 @@ const createLineSlice = (set, get) => ({
     error: false,
     stopsError: false,
     basemapFailed: false,
+    // Runs the map's next retry at once; null when nothing is being retried.
+    mapRetry: null,
     mapCenter: position || { lat: null, lng: null },
     mapZoom: 13,
     mapIs3d: false,
@@ -155,6 +157,7 @@ const createLineSlice = (set, get) => ({
         set({ busesShown, simNoticeSeen: false });
         if (!busesShown) get().selectBus(null);
     },
+    setMapRetry: (mapRetry) => set({ mapRetry }),
     setBasemapFailed: (basemapFailed) => set({ basemapFailed }),
     dismissSimNotice: () => set({ simNoticeSeen: true }),
 

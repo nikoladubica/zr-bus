@@ -152,6 +152,14 @@ const Map = ({ onStopClick, onLineClick }) => {
     );
     const { tries, retryNow } = useRetry(linesFailed || stopsFailed || basemapFailed, retryFailed);
 
+    const setMapRetry = useStore((state) => state.setMapRetry);
+    const showRetry = tries > 0 && !graphicsFailed;
+    useEffect(() => {
+        if (!showRetry) return undefined;
+        setMapRetry(retryNow);
+        return () => setMapRetry(null);
+    }, [showRetry, retryNow, setMapRetry]);
+
     const network = useMapNetwork();
     const { stops, stopsById } = network;
     const allLinesLocations = useStore((state) => state.allLinesLocations);
@@ -299,23 +307,6 @@ const Map = ({ onStopClick, onLineClick }) => {
 
                 <MapUserLayer stopsById={stopsById} />
             </MapGL>
-
-            {tries > 0 && (
-                <div
-                    role="status"
-                    className="absolute z-[5] left-3.5 top-[calc(env(safe-area-inset-top,0px)+7.25rem)] max-w-[calc(100%-5.5rem)] lg:left-[calc(50%+218px)] lg:top-[84px] lg:-translate-x-1/2 lg:max-w-[360px] flex items-center gap-2 rounded-control bg-warn-soft pl-3 text-left text-warn shadow-pop-sm"
-                >
-                    <span className="flex-1 py-2 text-[13px] font-bold">{t('map.retrying')}</span>
-                    <button
-                        type="button"
-                        onClick={retryNow}
-                        className="flex-none min-h-11 px-3 border-0 bg-transparent text-[13px] font-extrabold text-warn underline cursor-pointer"
-                    >
-                        {t('map.retryNow')}
-                    </button>
-                </div>
-            )}
-
         </div>
     );
 };

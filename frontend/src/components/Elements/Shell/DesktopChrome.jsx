@@ -5,6 +5,7 @@ import DesktopMapControls from './DesktopMapControls';
 import DesktopTopBar from './DesktopTopBar';
 import LocationPill from './LocationPill';
 import MapLegend from './MapLegend';
+import MapRetryNotice from './MapRetryNotice';
 import SimulationBar from './SimulationBar';
 import SimulationNotice from './SimulationNotice';
 import { DESKTOP_INSETS } from './shellRoutes';
@@ -40,6 +41,7 @@ const DesktopChrome = ({ route, children }) => {
             <div className="absolute z-[15] top-[84px] left-[452px] right-[140px] flex flex-col items-center gap-2.5 pointer-events-none">
                 {city3d && <SimulationBar />}
                 <DemoPickBanner />
+                <MapRetryNotice />
                 <SimulationNotice />
             </div>
 
