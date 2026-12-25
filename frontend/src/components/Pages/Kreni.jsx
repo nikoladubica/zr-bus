@@ -7,7 +7,7 @@ const Kreni = () => {
 
     return (
         <>
-            <PageHead title="Kreni — ZR Bus, gradski prevoz Zrenjanin" description="Pratite hod do stanice uživo." canonical="/kreni" noindex />
+            <PageHead title="Kreni - ZR Bus, gradski prevoz Zrenjanin" description="Pratite hod do stanice uživo." canonical="/kreni" noindex />
             <KreniView isDesktop={isDesktop} />
         </>
     );

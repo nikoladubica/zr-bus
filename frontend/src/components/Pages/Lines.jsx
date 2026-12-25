@@ -12,7 +12,7 @@ const Lines = () => {
     return (
         <>
             <PageHead
-                title={broj ? `Linija ${label} · Zrenjanin gradski prevoz` : 'Linije — ZR Bus, gradski prevoz Zrenjanin'}
+                title={broj ? `Linija ${label} · Zrenjanin gradski prevoz` : 'Linije - ZR Bus, gradski prevoz Zrenjanin'}
                 description={
                     broj
                         ? `Linija ${label} u Zrenjaninu: stanice po redosledu, presedanja, prvi i poslednji polazak i učestalost.`

@@ -77,7 +77,7 @@ const StopModal = ({ currentPos, allLocations, onConfirm, onClose }) => {
                                 value={existingId}
                                 onChange={(e) => setExistingId(e.target.value)}
                             >
-                                <option value="">— ne povezuj —</option>
+                                <option value="">- ne povezuj -</option>
                                 {nearbyLocations.map((loc) => (
                                     <option key={loc.id} value={loc.id}>
                                         {loc.lat_name} ({loc.distance}m)
@@ -240,9 +240,9 @@ const SurveyCapture = () => {
                                 value={selectedLineId}
                                 onChange={(e) => setSelectedLineId(e.target.value)}
                             >
-                                <option value="">— izaberi liniju —</option>
+                                <option value="">- izaberi liniju -</option>
                                 {lines.map((l) => (
-                                    <option key={l.id} value={l.id}>{l.number} — {l.lat_name}</option>
+                                    <option key={l.id} value={l.id}>{l.number} - {l.lat_name}</option>
                                 ))}
                             </select>
                         </div>
