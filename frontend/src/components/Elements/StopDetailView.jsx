@@ -34,6 +34,7 @@ const StopDetailView = () => {
     const clearSelectedStop = useStore((state) => state.clearSelectedStop);
     const { schedule, cancel, isScheduled, permDenied } = useReminders();
 
+    const rootRef = useRef(null);
     const listRef = useRef(null);
     const stop = stopsById.get(selectedStopId) ?? null;
     const nameOf = (id) => name(stopsById.get(id)?.location);
@@ -66,6 +67,12 @@ const StopDetailView = () => {
         scrollToNow();
     }, [groups]);
 
+    useEffect(() => {
+        // The panel around this view stays mounted and keeps the scroll of the list the stop was picked from.
+        const panel = rootRef.current?.closest('.overflow-y-auto');
+        if (panel) panel.scrollTop = 0;
+    }, [selectedStopId]);
+
     if (!stop) {
         return (
             <div className="p-4">
@@ -82,7 +89,7 @@ const StopDetailView = () => {
     const isWeekend = day !== 'workday';
 
     return (
-        <div className="px-4 pt-0.5 pb-8">
+        <div ref={rootRef} className="px-4 pt-0.5 pb-8">
             <div className="flex items-start gap-2">
                 <IconButton icon="back" label={t('common.back')} onClick={clearSelectedStop} />
                 <div className="min-w-0 flex-1">

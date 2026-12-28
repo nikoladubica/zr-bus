@@ -5,6 +5,7 @@ export const SHELL_ROUTES = [
         end: true,
         snap: 'half',
         hintKey: 'hint.explore',
+        showsStop: true,
         tab: { icon: 'pin', labelKey: 'nav.nearby' },
         nav: { icon: 'compass', labelKey: 'nav.explore' },
     },
@@ -21,6 +22,7 @@ export const SHELL_ROUTES = [
         path: '/linije',
         snap: 'half',
         hintKey: 'hint.lines',
+        showsStop: true,
         tab: { icon: 'lines', labelKey: 'nav.lines' },
         nav: { icon: 'lines', labelKey: 'nav.lines' },
     },
@@ -37,6 +39,7 @@ export const SHELL_ROUTES = [
         path: '/vodic',
         snap: 'full',
         hintKey: 'hint.guide',
+        showsStop: true,
         tab: null,
         nav: { icon: 'book', labelKey: 'nav.guide' },
     },
@@ -46,7 +49,11 @@ export const DESKTOP_INSETS = { top: 68, right: 70, bottom: 0, left: 436 };
 
 export const TAB_BAR_HEIGHT = 88;
 
+const matchesRoute = (route, pathname) =>
+    route.end ? pathname === route.path : pathname === route.path || pathname.startsWith(`${route.path}/`);
+
 export const resolveShellRoute = (pathname) =>
-    SHELL_ROUTES.find((route) =>
-        route.end ? pathname === route.path : pathname === route.path || pathname.startsWith(`${route.path}/`),
-    ) ?? SHELL_ROUTES[0];
+    SHELL_ROUTES.find((route) => matchesRoute(route, pathname)) ?? SHELL_ROUTES[0];
+
+export const canShowStop = (pathname) =>
+    SHELL_ROUTES.some((route) => route.showsStop && matchesRoute(route, pathname));

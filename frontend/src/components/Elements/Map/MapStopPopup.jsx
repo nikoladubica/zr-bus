@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { Popup } from 'react-map-gl/maplibre';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import WhenLabel from '../Blizu/WhenLabel';
+import { canShowStop } from '../Shell/shellRoutes';
 import { Icon, LineBadge } from '../../UI';
 import { BOARD_WINDOW_MIN, dayTypeOf, groupDepartures, minuteOfDay } from '../../../utils/departures';
 import { walkMeters, walkMinutes } from '../../../utils/walking';
@@ -18,6 +19,7 @@ const action =
 const MapStopPopup = () => {
     const { t, name, fmtDistance } = useLanguage();
     const navigate = useNavigate();
+    const { pathname } = useLocation();
     const { planLink } = usePlanLink();
     const now = useNow();
     const nowMin = minuteOfDay(now);
@@ -47,8 +49,9 @@ const MapStopPopup = () => {
     const showAll = useCallback(() => {
         openStop(stopId);
         closeStopPopup();
-        navigate('/');
-    }, [openStop, stopId, closeStopPopup, navigate]);
+        // These screens clear the selected stop when they unmount, so leaving one would lose it.
+        if (!canShowStop(pathname)) navigate('/');
+    }, [openStop, stopId, closeStopPopup, navigate, pathname]);
 
     if (!stop) return null;
 
