@@ -1,17 +1,16 @@
+import { belgradeDayType, belgradeMinuteOfDay } from './planner/clock';
+
 export const FAR_AWAY_M = 5000;
 export const FALLBACK_STOP_ID = 104;
 export const BOARD_WINDOW_MIN = 60;
 
-export const minuteOfDay = (date) => date.getHours() * 60 + date.getMinutes();
+// Departures are in Zrenjanin time, whatever the visitor's own time zone is.
+export const minuteOfDay = belgradeMinuteOfDay;
 
-export const dayTypeOf = (date) => {
-    const d = date.getDay();
-    if (d === 0) return 'sunday';
-    if (d === 6) return 'saturday';
-    return 'workday';
-};
+export const dayTypeOf = belgradeDayType;
 
-export const nextDayTypeOf = (date) => dayTypeOf(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1));
+// Aims at noon, so a day of 23 or 25 hours cannot skip or repeat a date.
+export const nextDayTypeOf = (date) => dayTypeOf(new Date(date.getTime() + (36 * 60 - minuteOfDay(date)) * 60000));
 
 export const clockLabel = (mins) => {
     const h = Math.floor(mins / 60) % 24;

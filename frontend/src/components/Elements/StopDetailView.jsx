@@ -182,7 +182,7 @@ const StopDetailView = () => {
                                 {next != null && (
                                     <IconButton
                                         icon="bell"
-                                        label={scheduled ? t('stop.cancelReminder') : t('stop.remind')}
+                                        label={t(scheduled ? 'stop.cancelReminder' : 'stop.remind')}
                                         active={scheduled}
                                         disabled={!scheduled && next - nowMin <= LEAD_MIN}
                                         onClick={() =>

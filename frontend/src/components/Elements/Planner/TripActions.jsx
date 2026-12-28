@@ -1,7 +1,7 @@
 import { Icon } from '../../UI';
 import useLanguage from '../../../hooks/useLanguage';
 
-const TripActions = ({ isDesktop, leaveText, reminded, reminderTime, onGo, onRemind, onShare }) => {
+const TripActions = ({ isDesktop, leaveText, onGo, onShare, children }) => {
     const { t } = useLanguage();
 
     return (
@@ -20,17 +20,6 @@ const TripActions = ({ isDesktop, leaveText, reminded, reminderTime, onGo, onRem
                 </button>
                 <button
                     type="button"
-                    aria-label={reminded ? t('planner.remindOff') : t('planner.remind')}
-                    aria-pressed={reminded}
-                    onClick={onRemind}
-                    className={`w-[50px] h-[50px] p-0 grid place-items-center rounded-[15px] border-0 cursor-pointer ${
-                        reminded ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink-2'
-                    }`}
-                >
-                    <Icon name="bell" size={22} />
-                </button>
-                <button
-                    type="button"
                     aria-label={t('planner.share')}
                     onClick={onShare}
                     className="w-[50px] h-[50px] p-0 grid place-items-center rounded-[15px] border-0 bg-surface-2 text-ink-2 cursor-pointer"
@@ -38,18 +27,11 @@ const TripActions = ({ isDesktop, leaveText, reminded, reminderTime, onGo, onRem
                     <Icon name="share" size={22} />
                 </button>
             </div>
+            {children}
             <p className="mt-2.5 mb-0 flex items-start gap-1.5 text-xs font-semibold text-ink-3">
                 <Icon name="lock" size={14} />
                 {t('planner.goNote')}
             </p>
-            {reminded && (
-                <p className="mt-1.5 mb-0 flex items-start gap-1.5 text-xs font-semibold text-accent">
-                    <Icon name="bell" size={14} />
-                    <span>
-                        {t('planner.reminderSet', { time: reminderTime })} {t('planner.reminderReliable')}
-                    </span>
-                </p>
-            )}
         </div>
     );
 };

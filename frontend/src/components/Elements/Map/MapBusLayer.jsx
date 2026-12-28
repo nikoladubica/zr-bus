@@ -16,6 +16,7 @@ const FRAME_MS = 1000 / 30;
 const MAX_FRAME_MS = 1000;
 const FAST_BUS_M_PER_S = 14;
 const MAX_STEP_PX = 0.4;
+const JUMP_S = 5;
 const MAX_HEADING_WINDOW_M = 40;
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
@@ -75,8 +76,9 @@ const MapBusLayer = ({ city3d }) => {
             if (now - lastDraw < FRAME_MS - 2) return;
             const zoom = map.getZoom();
             const inCity3d = city3dRef.current;
-            if (!inCity3d && drawnTime !== null && zoom === drawnZoom && now - lastDraw < realTimeFrameMs(zoom)) return;
             const time = simClock.time();
+            const jumped = Math.abs(time - drawnTime) > JUMP_S;
+            if (!inCity3d && drawnTime !== null && !jumped && zoom === drawnZoom && now - lastDraw < realTimeFrameMs(zoom)) return;
             if (time === drawnTime && zoom === drawnZoom) return;
             const source = map.getSource(SOURCE_ID);
             if (!source) return;

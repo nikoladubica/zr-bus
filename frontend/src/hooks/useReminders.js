@@ -1,84 +1,74 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 
-const STORAGE_KEY = 'zrbus_reminders';
+import useLanguage from './useLanguage';
+import { isPwaInstalled } from './usePwaInstall';
+import { appNow, isDemoTime, subscribeAppClock } from '../utils/appClock';
+import { belgradeMinuteOfDay } from '../utils/planner/clock';
+import {
+    addReminder,
+    getReminders,
+    notificationSupport,
+    removeReminder,
+    subscribeReminders,
+} from '../utils/reminders';
+
 export const LEAD_MIN = 5;
 
-const load = () => {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
-  catch { return {}; }
-};
+const MINUTE_MS = 60 * 1000;
+const NONE = {};
 
-const save = (data) => localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+// Trial reminders follow the chosen time, so they mean nothing once that time changes.
+subscribeAppClock(() => {
+    Object.entries(getReminders()).forEach(([tag, entry]) => {
+        if (entry.demo) removeReminder(tag);
+    });
+});
 
-const makeTag = (lineId, stopId, depMins) => `zrbus_${lineId}_${stopId}_${depMins}`;
+const makeTag = ({ lineId, stopId, depMins }) =>
+    `zrbus_${lineId}_${stopId}_${depMins}${isDemoTime() ? '_demo' : ''}`;
 
-const postToSW = (msg) => {
-  if (navigator.serviceWorker?.controller) {
-    navigator.serviceWorker.controller.postMessage(msg);
-  }
-};
-
+/** Reminders `leadMin` minutes before `depMins`, in the app's time. */
 export const useReminders = () => {
-  const [tags, setTags] = useState(() => new Set(Object.keys(load())));
-  const [permDenied, setPermDenied] = useState(false);
+    const { t } = useLanguage();
+    const reminders = useSyncExternalStore(subscribeReminders, getReminders, () => NONE);
+    const [permDenied, setPermDenied] = useState(false);
 
-  useEffect(() => {
-    const register = () => {
-      const stored = load();
-      const now = Date.now();
-      const active = {};
-      for (const [tag, entry] of Object.entries(stored)) {
-        if (entry.fireAt > now) {
-          postToSW({ type: 'SCHEDULE_NOTIFICATION', tag, ...entry });
-          active[tag] = entry;
-        }
-      }
-      save(active);
-      setTags(new Set(Object.keys(active)));
-    };
+    /** Resolves to 'ok', 'late', 'blocked', 'unsupported' or 'failed'. */
+    const schedule = useCallback(
+        async ({ title, body, url = '/', leadMin = LEAD_MIN, ...key }) => {
+            if (notificationSupport() !== 'ok') return 'unsupported';
+            const delayMin = key.depMins - leadMin - belgradeMinuteOfDay(appNow());
+            if (delayMin <= 0) return 'late';
 
-    if (navigator.serviceWorker?.controller) register();
-    navigator.serviceWorker?.addEventListener('controllerchange', register);
-    return () => navigator.serviceWorker?.removeEventListener('controllerchange', register);
-  }, []);
+            const demo = isDemoTime();
+            const fireAt = (Math.floor(Date.now() / MINUTE_MS) + delayMin) * MINUTE_MS;
+            const result = await addReminder(makeTag(key), {
+                title: demo ? t('reminder.demoTitle', { title }) : title,
+                body,
+                url,
+                demo,
+                highAlert: isPwaInstalled(),
+                fireAt,
+                expiresAt: fireAt + leadMin * MINUTE_MS,
+            });
+            setPermDenied(result === 'blocked');
+            return result;
+        },
+        [t],
+    );
 
-  const schedule = useCallback(async ({ lineId, stopId, depMins, title, body, leadMin = LEAD_MIN }) => {
-    if (Notification.permission === 'denied') { setPermDenied(true); return false; }
-    if (Notification.permission !== 'granted') {
-      const res = await Notification.requestPermission();
-      if (res !== 'granted') { setPermDenied(true); return false; }
-    }
-    setPermDenied(false);
+    const cancel = useCallback((key) => removeReminder(makeTag(key)), []);
 
-    const nowMins = new Date().getHours() * 60 + new Date().getMinutes();
-    const delayMins = depMins - nowMins - leadMin;
-    if (delayMins <= 0) return false;
+    /** The pending reminder, or null once it has fired. */
+    const find = useCallback(
+        (key) => {
+            const entry = reminders[makeTag(key)];
+            return entry && entry.fireAt > Date.now() ? entry : null;
+        },
+        [reminders],
+    );
 
-    const tag = makeTag(lineId, stopId, depMins);
-    const fireAt = Date.now() + delayMins * 60_000;
+    const isScheduled = useCallback((lineId, stopId, depMins) => !!find({ lineId, stopId, depMins }), [find]);
 
-    const stored = load();
-    stored[tag] = { fireAt, title, body };
-    save(stored);
-
-    postToSW({ type: 'SCHEDULE_NOTIFICATION', tag, title, body, fireAt });
-    setTags((prev) => new Set([...prev, tag]));
-    return true;
-  }, []);
-
-  const cancel = useCallback(({ lineId, stopId, depMins }) => {
-    const tag = makeTag(lineId, stopId, depMins);
-    const stored = load();
-    delete stored[tag];
-    save(stored);
-    postToSW({ type: 'CANCEL_NOTIFICATION', tag });
-    setTags((prev) => { const n = new Set(prev); n.delete(tag); return n; });
-  }, []);
-
-  const isScheduled = useCallback(
-    (lineId, stopId, depMins) => tags.has(makeTag(lineId, stopId, depMins)),
-    [tags]
-  );
-
-  return { schedule, cancel, isScheduled, permDenied };
+    return { schedule, cancel, find, isScheduled, permDenied };
 };

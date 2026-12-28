@@ -23,6 +23,7 @@ zr-bus/
 │       ├── lines-locations-departures/  Departure rows
 │       ├── lines-routes/       GIS polyline routes (ST_AsGeoJSON)
 │       ├── locations/          Bus stops (lat/lng, names)
+│       ├── push/               Reminders sent as Web Push
 │       ├── timetable/          Compact timetable endpoint for the planner and boards
 │       └── sitemap/            Dynamic /sitemap.xml
 └── frontend/       React SPA, prerendered by ssg.mjs
@@ -52,7 +53,7 @@ npm run frontend     # Vite only
 MariaDB, credentials in `backend/.env`:
 - `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=zr_bus`
 
-Tables: `lines`, `locations`, `lines_locations`, `lines_locations_departures`, `lines_routes`
+Tables: `lines`, `locations`, `lines_locations`, `lines_locations_departures`, `lines_routes`, `push_reminders`
 
 Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_AsGeoJSON` to return GeoJSON.
 
@@ -71,6 +72,8 @@ Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_As
 | GET | /lines-locations-departures | All departures (relations incomplete) |
 | GET | /suburban | Villages (prigradska mesta) with the lines serving them |
 | GET | /suburban/:slug | One village: lines, stops, routes, departures |
+| GET | /push/key | VAPID public key (503 when push is off) |
+| POST, DELETE | /push/reminders | Schedule or cancel one device's alert |
 | GET | /timetable?day=workday\|saturday\|sunday | Compact city-line timetable: per line variant, ordered `[location_id, [minutes]]`; cached 10 min |
 
 ## Frontend State (Zustand)
@@ -79,10 +82,17 @@ One store (`store/client/useStore.js`) built from slices; always select with ind
 
 - `createLineSlice` - `data` (route geometry per line), `allLinesLocations` (stops per line), `timetables` / `timetableStatus` / `fetchTimetable(day)`, `getPlanner(day)`, `selectedStopId`, `stopPopup`, `favourites`, `kreni`, `sheetSnap`, `mapInsets`, `mapCenter` / `mapZoom` / `mapIs3d` (camera tilt only) / `busesShown` (simulated buses on the map, on by default, localStorage `zrbus_buses_shown`) / `city3d` (3D grad: tilt plus the time and speed bar)
 - `createLocationSlice` - `currentLocation` (null unless inside `CITY_BOUNDS` from `utils/cityArea.js`; a position elsewhere only sets `locationOutside`), `geoError` (translation key), `demoLocation` (a mock position for visitors outside the city, kept in sessionStorage; it replaces GPS until removed, and Kreni walks from it), `demoPicking`, `locationPrompt`. Never read `navigator.geolocation` without checking `isInCityArea`.
+- The app's time is `utils/appClock.js`, not the store: `appNow()` is the real time or the one the visitor chose in the header clock (`Shell/TimeSwitch.jsx`, sessionStorage `zrbus_demo_time`, always on a weekday, keeps running). Boards, planner, Kreni and `simClock` all follow it. Read it with `useNow()` or `useAppClock()`, never `new Date()`; use `realNow` only for things tied to the device. Reminders set while a chosen time is on follow that time, say "Proba" and are dropped when it changes. Minutes and day types are always in Belgrade time.
 - `mapView` (in `createLineSlice`) - `mode` (network|nearby|line|journey), `highlightLine`, `selectedLine`, `selectedDirection`, `selectedStop`, `hoverStop`, `journey`, `walkTo`; plus `mapFit` / `requestMapFit`
 - `createPlacesSlice` - saved places (`places`, `setPlace`, `removePlace`, `reorderPlaces`), persisted in localStorage `zrbus_places`
 - Planner state lives in the URL (`/planer?from=…&to=…&at=…&mode=arr`, see `utils/plannerUrl.js`); the engine is `utils/planner/` (`createPlanner(...).plan(from, to, {at, mode})`)
 - Links that set one end of a trip from a stop or search use `hooks/usePlanLink.js`: it keeps the other end (from the URL, or `lastPlan` for 30 min off the planner) and makes the chosen field flash
+
+## Reminders (Web Push)
+
+`hooks/useReminders.js` (keys, app time) sits on `utils/reminders.js` (permission, push subscription, localStorage `zrbus_reminders`). The planner alerts 10 min before leaving, stop boards and the home card 5 min before. The backend `push/` module keeps pending alerts in `push_reminders`, polls every 5 s and deletes a row before sending it, so nothing is sent twice. It only posts to known push services (`push.logic.ts`), because the endpoint comes from the visitor. Alerts for the installed app are `highAlert`: they stay on screen and vibrate longer (`src/sw.js`). iPhone allows notifications only in the installed app.
+
+Reminders and the header clock: `fireAt` is always a real instant (`Date.now()` plus the minutes left until the alert), and the server only knows real time. With no chosen time, the minutes left come from the real clock. With a chosen time they are counted from that time, so at a chosen 12:55 a 13:05 alert arrives 10 real minutes later. Such an entry has `demo: true`, a `_demo` tag and a title starting with "Proba:", so it never mixes with a real reminder. Changing or resetting the clock cancels it; closing the tab does not, so it still arrives.
 
 ## i18n
 
@@ -90,7 +100,7 @@ One store (`store/client/useStore.js`) built from slices; always select with ind
 
 ## Map
 
-MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps style, `Map/mapStyles.js`), light and dark. Default center: `45.38°N, 20.39°E`. The camera is limited to `TILES_BOUNDS` (`Map/mapStyles.js`, must match the PMTiles bbox), which is wider than `CITY_BOUNDS` (who counts as being in the city). Label fonts and sprites are self-hosted in `public/map-assets/`. Failed data, tiles, the map chunk or a lost WebGL context are retried (`hooks/useRetry.js`, `Map/loadMap.js`, `Map/MapContextGuard.jsx`); never replace the map with an error screen while a retry can still fix it. Screens never touch map layers directly: they use the overlay API in `utils/mapView.js` (`mapView.set(patch)`, `.get()`, `.reset()`, `.fit('core'|'all'|'journey'|bbox)`), which writes the store `mapView` that `Map/` layers render. Camera padding comes from `mapInsets` (sheet or panel size). Camera animation is skipped under `prefers-reduced-motion` (do not pass `essential: true`). While `busesShown` is on (desktop and mobile, not in Kreni), `Map/MapBusLayer.jsx` draws buses driven by `utils/simulation/` (always the weekday timetable, not live data; `Shell/SimulationNotice.jsx` says so) in real time. "3D grad" (`city3d`, desktop) tilts the map and adds the bar that changes time and speed; leaving it returns to real time. The layer writes positions straight to the map source each frame, never to React or Zustand. The simulated time lives in `simClock` (`utils/simulation/clock.js`), which knows nothing about buses. Leaflet remains only in the admin pages (Admin, SurveyCapture, SurveyReview).
+MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps style, `Map/mapStyles.js`), light and dark. Default center: `45.38°N, 20.39°E`. The camera is limited to `TILES_BOUNDS` (`Map/mapStyles.js`, must match the PMTiles bbox), which is wider than `CITY_BOUNDS` (who counts as being in the city). Label fonts and sprites are self-hosted in `public/map-assets/`. Failed data, tiles, the map chunk or a lost WebGL context are retried (`hooks/useRetry.js`, `Map/loadMap.js`, `Map/MapContextGuard.jsx`); never replace the map with an error screen while a retry can still fix it. The retry notice can be closed and hides itself once the tiles on screen are loaded (`isBasemapVisible`); failed tiles must be reloaded with `map.refreshTiles`, because `setUrl` leaves them waiting forever. Screens never touch map layers directly: they use the overlay API in `utils/mapView.js` (`mapView.set(patch)`, `.get()`, `.reset()`, `.fit('core'|'all'|'journey'|bbox)`), which writes the store `mapView` that `Map/` layers render. Camera padding comes from `mapInsets` (sheet or panel size). Camera animation is skipped under `prefers-reduced-motion` (do not pass `essential: true`). While `busesShown` is on (desktop and mobile, not in Kreni), `Map/MapBusLayer.jsx` draws buses driven by `utils/simulation/` (always the weekday timetable, not live data; `Shell/SimulationNotice.jsx` says so, and offers the busiest time, `simulation.busiest`, when few buses run) in real time. "3D grad" (`city3d`, desktop) tilts the map and adds the bar that changes time and speed; leaving it returns to the app's time. That bar moves only the buses on the map; the header clock moves the whole app. The layer writes positions straight to the map source each frame, never to React or Zustand. The simulated time lives in `simClock` (`utils/simulation/clock.js`), which knows nothing about buses. Leaflet remains only in the admin pages (Admin, SurveyCapture, SurveyReview).
 
 ## Accessibility and SEO
 
@@ -103,13 +113,14 @@ MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps sty
 
 - Weekend timetables: the DB only has weekday data, so Saturday and Sunday plans and boards are empty.
 - Guide fares section is a placeholder.
-- Departure reminders only work reliably while the app is open (no server push).
+- Without VAPID keys or migration 010, reminders fall back to a service worker timer that only works while the app is open.
+- The planner covers today only, so a reminder cannot be set for tomorrow.
 
 ## Deployment - Required Environment Variables
 
 Before building or deploying, copy each package's `.env.example` to `.env` and fill in real values. **Never commit `.env` files.**
 
-**`backend/.env`** - `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.nikolacucukovic.com`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator - `POST /lines-routes/generate`).
+**`backend/.env`** - `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.nikolacucukovic.com`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator - `POST /lines-routes/generate`), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (push alerts; keys from `npx web-push generate-vapid-keys`, subject is the site's `https:` URL or a `mailto:`; changing the keys drops every pending alert).
 
 **`frontend/.env`** - `VITE_API_URL` (backend origin including the `/api` prefix, e.g. `https://zrbus.nikolacucukovic.com/api`). Set at Vite build time; drives the API base URL, the PWA service-worker cache pattern and the SSG data fetches. `VITE_SITE_URL` sets canonical and sitemap URLs.
 

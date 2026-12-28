@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useLocation } from 'react-router';
 
 import useNow from './useNow';
+import { realNow } from '../utils/appClock';
 import { PLANNER_PATH } from '../utils/plannerUrl';
 import useStore from '../store/client/useStore';
 
@@ -12,7 +13,7 @@ const LAST_PLAN_MS = 30 * 60 * 1000;
 const usePlanLink = () => {
     const { pathname, search } = useLocation();
     const lastPlan = useStore((state) => state.lastPlan);
-    const now = useNow();
+    const now = useNow(realNow);
     const recent = lastPlan && now.getTime() - lastPlan.at < LAST_PLAN_MS ? lastPlan.search : '';
     const base = pathname === PLANNER_PATH ? search : recent;
 

@@ -7,6 +7,7 @@ import VillageLineCard from '../Elements/Suburban/VillageLineCard';
 import { Eyebrow, Icon, SegmentedControl } from '../UI';
 import useHydrated from '../../hooks/useHydrated';
 import useLanguage from '../../hooks/useLanguage';
+import useNow from '../../hooks/useNow';
 import { useVillage } from '../../hooks/useSuburban';
 import { belgradeDayType } from '../../utils/planner';
 
@@ -25,7 +26,8 @@ const Village = () => {
     const [activeId, setActiveId] = useState(null);
     const [dayChoice, setDay] = useState(null);
     const hydrated = useHydrated();
-    const day = dayChoice ?? (hydrated ? belgradeDayType() : 'workday');
+    const now = useNow();
+    const day = dayChoice ?? (hydrated ? belgradeDayType(now) : 'workday');
 
     const lines = useMemo(() => village?.lines ?? [], [village]);
     const active = lines.find((line) => line.id === activeId) ?? lines[0] ?? null;

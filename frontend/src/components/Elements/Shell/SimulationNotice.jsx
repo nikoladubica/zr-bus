@@ -1,29 +1,44 @@
 import { useEffect, useState } from 'react';
 
 import { Icon } from '../../UI';
-import { clockLabel } from '../../../utils/departures';
-import { belgradeSecondOfDay } from '../../../utils/simulation/clock';
+import { appNow, setDemoTime } from '../../../utils/appClock';
+import { clockLabel, dayTypeOf } from '../../../utils/departures';
+import useAppClock from '../../../hooks/useAppClock';
 import useBusSimulation from '../../../hooks/useBusSimulation';
 import useLanguage from '../../../hooks/useLanguage';
 import useStore from '../../../store/client/useStore';
 
 const SHOW_MS = 9000;
+const SHOW_OFFER_MS = 20000;
 const FADE_MS = 300;
+const QUIET_SHARE = 1 / 2;
 
 const NoticeCard = ({ simulation, city3d, onDone }) => {
     const { t } = useLanguage();
     const [leaving, setLeaving] = useState(false);
-    const [now] = useState(belgradeSecondOfDay);
-    const firstBus = !city3d && simulation.countAt(now) === 0 ? simulation.nextStartAfter(now) : null;
+    const { minute, isDemo } = useAppClock();
+    const now = minute * 60;
+    const count = simulation.countAt(now);
+    const firstBus = !city3d && count === 0 ? simulation.nextStartAfter(now) : null;
+    const { busiest } = simulation;
+    // At the weekend the boards are empty although buses drive on the map.
+    const quiet = busiest && (count <= busiest.count * QUIET_SHARE || dayTypeOf(appNow()) !== 'workday');
+    const offerBusiest = quiet && !isDemo && !city3d;
 
+    const showBusiest = () => {
+        setDemoTime(busiest.minute);
+        onDone();
+    };
+
+    const showMs = offerBusiest ? SHOW_OFFER_MS : SHOW_MS;
     useEffect(() => {
-        const fade = setTimeout(() => setLeaving(true), SHOW_MS);
-        const done = setTimeout(onDone, SHOW_MS + FADE_MS);
+        const fade = setTimeout(() => setLeaving(true), showMs);
+        const done = setTimeout(onDone, showMs + FADE_MS);
         return () => {
             clearTimeout(fade);
             clearTimeout(done);
         };
-    }, [onDone]);
+    }, [showMs, onDone]);
 
     return (
         <div
@@ -32,10 +47,21 @@ const NoticeCard = ({ simulation, city3d, onDone }) => {
             }`}
         >
             <Icon name="bus" size={20} className="mt-px flex-none" />
-            <p className="m-0 flex-1 text-[13.5px] leading-[1.4] font-medium">
-                <b className="font-extrabold">{t('sim.noticeTitle')}</b> {t('sim.noticeBody')}
-                {firstBus != null && ` ${t('sim.noticeNone', { time: clockLabel(Math.floor(firstBus / 60)) })}`}
-            </p>
+            <div className="flex-1 text-[13.5px] leading-[1.4] font-medium">
+                <p className="m-0">
+                    <b className="font-extrabold">{t('sim.noticeTitle')}</b> {t('sim.noticeBody')}
+                    {firstBus != null && ` ${t('sim.noticeNone', { time: clockLabel(Math.floor(firstBus / 60)) })}`}
+                </p>
+                {offerBusiest && (
+                    <button
+                        type="button"
+                        onClick={showBusiest}
+                        className="mt-2 min-h-9 px-3 py-1.5 leading-tight rounded-[10px] border-0 bg-notice-ink/10 text-notice-ink text-[13px] font-extrabold tnum cursor-pointer"
+                    >
+                        {t('clock.busiest', { time: clockLabel(busiest.minute) })}
+                    </button>
+                )}
+            </div>
             <button
                 type="button"
                 aria-label={t('popup.close')}

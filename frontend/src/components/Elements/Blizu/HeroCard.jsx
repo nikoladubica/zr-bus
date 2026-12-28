@@ -101,7 +101,7 @@ const HeroCard = ({ departure, walk, showLeave, fromLabel, nameOf, onGo }) => {
                 </button>
                 <button
                     type="button"
-                    aria-label={scheduled ? t('stop.cancelReminder') : t('home.remindLeave')}
+                    aria-label={t(scheduled ? 'stop.cancelReminder' : 'home.remindLeave')}
                     aria-pressed={scheduled}
                     disabled={!scheduled && leave <= LEAD_MIN}
                     onClick={toggleReminder}
