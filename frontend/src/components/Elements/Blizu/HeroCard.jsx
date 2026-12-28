@@ -1,4 +1,5 @@
 import { Icon, LineBadge } from '../../UI';
+import useAppClock from '../../../hooks/useAppClock';
 import useLanguage from '../../../hooks/useLanguage';
 import { LEAD_MIN, useReminders } from '../../../hooks/useReminders';
 import { clockLabel } from '../../../utils/departures';
@@ -7,6 +8,7 @@ const LEAVE_SCALE_MIN = 10;
 
 const HeroCard = ({ departure, walk, showLeave, fromLabel, nameOf, onGo }) => {
     const { t, fmtNumber } = useLanguage();
+    const { isDemo } = useAppClock();
     const { schedule, cancel, isScheduled, permDenied } = useReminders();
 
     const { number, color, lineId, locationId, destId, viaId, mins, until } = departure;
@@ -101,9 +103,9 @@ const HeroCard = ({ departure, walk, showLeave, fromLabel, nameOf, onGo }) => {
                 </button>
                 <button
                     type="button"
-                    aria-label={scheduled ? t('stop.cancelReminder') : t('home.remindLeave')}
+                    aria-label={t(scheduled ? 'stop.cancelReminder' : isDemo ? 'clock.noReminders' : 'home.remindLeave')}
                     aria-pressed={scheduled}
-                    disabled={!scheduled && leave <= LEAD_MIN}
+                    disabled={!scheduled && (isDemo || leave <= LEAD_MIN)}
                     onClick={toggleReminder}
                     className={`grid place-items-center w-11 h-11 p-0 border-0 rounded-control cursor-pointer disabled:opacity-40 ${
                         scheduled ? 'bg-white text-[#0E1726]' : 'bg-white/15 text-hero-ink'

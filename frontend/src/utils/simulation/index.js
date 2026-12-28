@@ -4,6 +4,8 @@ import { buildLineTrips } from './trips';
 import { DAY_S } from './clock';
 
 const DEFAULT_HEADING_WINDOW_M = 8;
+const BUSIEST_STEP_MIN = 5;
+const BUSIEST_WINDOW_STEPS = 4;
 
 /**
  * Buses on the road for any second of the day.
@@ -87,13 +89,27 @@ export const createSimulation = ({ timetable, lines, stopsById }) => {
         };
     };
 
+    const countAt = (t) => trips.reduce((count, trip) => count + (t >= trip.start && t < trip.end ? 1 : 0), 0);
+
+    // The best quarter of an hour rather than the best minute, so the streets stay busy after a jump there.
+    const findBusiest = () => {
+        const counts = Array.from({ length: DAY_S / 60 / BUSIEST_STEP_MIN }, (_, i) => countAt(i * BUSIEST_STEP_MIN * 60));
+        let best = null;
+        counts.forEach((count, i) => {
+            const total = counts.slice(i, i + BUSIEST_WINDOW_STEPS).reduce((sum, value) => sum + value, 0);
+            if (total > (best?.total ?? 0)) best = { minute: i * BUSIEST_STEP_MIN, count, total };
+        });
+        return best && { minute: best.minute, count: best.count };
+    };
+
     return {
         trips,
         summary,
+        busiest: findBusiest(),
         tripById: (id) => tripsById.get(id) ?? null,
         locate,
         busesAt: (t, headingWindow) => trips.map((trip) => locate(trip, t, headingWindow)).filter(Boolean),
-        countAt: (t) => trips.reduce((count, trip) => count + (t >= trip.start && t < trip.end ? 1 : 0), 0),
+        countAt,
         nextStartAfter: (t) => {
             const next = trips.find((trip) => trip.start > t) ?? trips[0];
             return next ? next.start % DAY_S : null;

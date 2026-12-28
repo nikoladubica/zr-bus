@@ -7,6 +7,7 @@ import TripTimeline from './TripTimeline';
 import { Icon } from '../../UI';
 import useLanguage from '../../../hooks/useLanguage';
 import { useReminders } from '../../../hooks/useReminders';
+import { isDemoTime } from '../../../utils/appClock';
 import { clockLabel } from '../../../utils/departures';
 import { kreniFromOption } from '../../../utils/kreni';
 import { leaveInfo } from '../../../utils/tripJourney';
@@ -40,6 +41,10 @@ const TripDetail = ({ option, from, to, nowMin, isDesktop, timetable, stopsById,
         const key = { lineId: reminderLine, stopId: reminderStop, depMins: option.leave };
         if (reminded) {
             cancel(key);
+            return;
+        }
+        if (isDemoTime()) {
+            onNotice(t('clock.noReminders'));
             return;
         }
         const ok = await schedule({

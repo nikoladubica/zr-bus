@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router';
 import LanguageMenu from '../LanguageMenu';
 import Footer from '../Footer/Footer';
 import LogoMark from '../Shell/LogoMark';
+import TimeSwitch from '../Shell/TimeSwitch';
 import { SHELL_ROUTES } from '../Shell/shellRoutes';
 import { Icon } from '../../UI';
 import { useTheme } from '../../../context/ThemeContext.jsx';
@@ -24,9 +25,9 @@ const PageFrame = () => {
                     >
                         <Icon name="back" size={20} />
                     </Link>
-                    <Link to="/" className="flex items-center gap-2.5 text-ink! no-underline">
+                    <Link to="/" aria-label="ZR Bus" className="flex items-center gap-2.5 text-ink! no-underline">
                         <LogoMark size={34} />
-                        <span className="text-base font-extrabold tracking-[-0.03em]">ZR Bus</span>
+                        <span className="text-base font-extrabold tracking-[-0.03em] whitespace-nowrap max-[400px]:hidden">ZR Bus</span>
                     </Link>
                     <nav aria-label={t('shell.mainNav')} className="ml-4 hidden gap-1 lg:flex">
                         {items.map((route) => (
@@ -51,6 +52,7 @@ const PageFrame = () => {
                         >
                             <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
                         </button>
+                        <TimeSwitch />
                     </div>
                 </div>
             </header>

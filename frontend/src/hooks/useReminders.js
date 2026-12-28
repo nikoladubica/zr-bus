@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { isDemoTime } from '../utils/appClock';
+import { belgradeMinuteOfDay } from '../utils/planner/clock';
+
 const STORAGE_KEY = 'zrbus_reminders';
 export const LEAD_MIN = 5;
 
@@ -43,6 +46,7 @@ export const useReminders = () => {
   }, []);
 
   const schedule = useCallback(async ({ lineId, stopId, depMins, title, body, leadMin = LEAD_MIN }) => {
+    if (isDemoTime()) return false;
     if (Notification.permission === 'denied') { setPermDenied(true); return false; }
     if (Notification.permission !== 'granted') {
       const res = await Notification.requestPermission();
@@ -50,8 +54,7 @@ export const useReminders = () => {
     }
     setPermDenied(false);
 
-    const nowMins = new Date().getHours() * 60 + new Date().getMinutes();
-    const delayMins = depMins - nowMins - leadMin;
+    const delayMins = depMins - belgradeMinuteOfDay() - leadMin;
     if (delayMins <= 0) return false;
 
     const tag = makeTag(lineId, stopId, depMins);
