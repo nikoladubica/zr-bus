@@ -3,6 +3,7 @@ import { NavLink } from 'react-router';
 
 import LanguageMenu from '../LanguageMenu';
 import LogoMark from './LogoMark';
+import TimeSwitch from './TimeSwitch';
 import TopBarSearch from './TopBarSearch';
 import { Icon } from '../../UI';
 import { SHELL_ROUTES } from './shellRoutes';
@@ -11,7 +12,8 @@ import useLanguage from '../../../hooks/useLanguage';
 import usePwaInstall from '../../../hooks/usePwaInstall';
 import useStore from '../../../store/client/useStore';
 
-const navItem = 'flex items-center gap-[7px] px-[13px] py-[9px] rounded-[11px] border-0 text-[14.5px] font-bold!';
+// Narrow desktops have no room for the icons.
+const navItem = 'flex items-center whitespace-nowrap max-xl:[&_svg]:hidden gap-[7px] px-[13px] py-[9px] rounded-[11px] border-0 text-[14.5px] font-bold!';
 
 const DesktopTopBar = () => {
     const { t } = useLanguage();
@@ -36,12 +38,12 @@ const DesktopTopBar = () => {
     const items = SHELL_ROUTES.filter((route) => route.nav);
 
     return (
-        <header className="absolute z-30 top-0 left-0 right-0 h-[68px] flex items-center gap-7 pl-[22px] pr-5 bg-surface border-b border-hair">
+        <header className="absolute z-30 top-0 left-0 right-0 h-[68px] flex items-center gap-3.5 xl:gap-7 pl-[22px] pr-5 bg-surface border-b border-hair">
             <NavLink to="/" className="flex items-center gap-2.5 text-ink! font-normal!">
                 <LogoMark size={38} />
-                <span className="text-left text-lg font-extrabold tracking-[-0.03em] leading-tight">
+                <span className="whitespace-nowrap text-left text-lg font-extrabold tracking-[-0.03em] leading-tight">
                     ZR Bus
-                    <small className="block -mt-px text-[11.5px] font-semibold text-ink-3 tracking-normal">
+                    <small className="hidden xl:block -mt-px text-[11.5px] font-semibold text-ink-3 tracking-normal">
                         {t('shell.brandSubtitle')}
                     </small>
                 </span>
@@ -79,7 +81,7 @@ const DesktopTopBar = () => {
 
             <TopBarSearch inputRef={searchRef} />
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-none items-center gap-1.5">
                 <LanguageMenu />
                 <button
                     type="button"
@@ -99,6 +101,7 @@ const DesktopTopBar = () => {
                         {t('shell.app')}
                     </button>
                 )}
+                <TimeSwitch />
             </div>
         </header>
     );

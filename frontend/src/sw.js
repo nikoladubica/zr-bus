@@ -33,7 +33,8 @@ registerRoute(
 );
 
 registerRoute(
-  ({ url }) => url.origin === apiOrigin && url.pathname.startsWith(apiPath),
+  ({ url }) =>
+    url.origin === apiOrigin && url.pathname.startsWith(apiPath) && !url.pathname.startsWith(`${apiPath}push/`),
   new StaleWhileRevalidate({
     cacheName: API_CACHE,
     plugins: [
@@ -52,48 +53,59 @@ registerRoute(
   })
 );
 
+const showAlert = ({ tag, title, body, url, highAlert }) =>
+  self.registration.showNotification(title, {
+    body,
+    tag,
+    renotify: true,
+    icon: '/android-chrome-192x192.png',
+    badge: '/notification-badge.png',
+    data: { url },
+    requireInteraction: highAlert === true,
+    vibrate: highAlert ? [500, 150, 500, 150, 500, 400, 500, 150, 500, 150, 500] : [200, 100, 200],
+  });
+
+self.addEventListener('push', (event) => {
+  event.waitUntil(showAlert(event.data.json()));
+});
+
+// Fallback for when the server cannot send: these timers die with the service worker.
 const pending = new Map();
+
+const clearPending = (tag) => {
+  clearTimeout(pending.get(tag));
+  pending.delete(tag);
+};
 
 self.addEventListener('message', (event) => {
   if (!event.data) return;
+  const { type, tag, fireAt } = event.data;
 
-  if (event.data.type === 'SCHEDULE_NOTIFICATION') {
-    const { tag, title, body, fireAt } = event.data;
+  if (type === 'SCHEDULE_NOTIFICATION') {
     const delay = fireAt - Date.now();
     if (delay <= 0) return;
-
-    if (pending.has(tag)) clearTimeout(pending.get(tag));
-
-    const timer = setTimeout(async () => {
+    clearPending(tag);
+    pending.set(tag, setTimeout(() => {
       pending.delete(tag);
-      await self.registration.showNotification(title, {
-        body,
-        tag,
-        icon: '/pwa-192.png',
-        badge: '/pwa-icon.svg',
-        vibrate: [200, 100, 200],
-      });
-    }, delay);
-
-    pending.set(tag, timer);
+      showAlert(event.data);
+    }, delay));
   }
 
-  if (event.data.type === 'CANCEL_NOTIFICATION') {
-    const { tag } = event.data;
-    if (pending.has(tag)) {
-      clearTimeout(pending.get(tag));
-      pending.delete(tag);
-    }
-    self.registration.getNotifications({ tag }).then((ns) => ns.forEach((n) => n.close()));
-  }
+  if (type === 'CANCEL_NOTIFICATION') clearPending(tag);
 });
+
+const openTrip = async (url) => {
+  const [client] = await self.clients.matchAll({ type: 'window' });
+  if (!client) return self.clients.openWindow(url);
+  try {
+    await client.focus();
+    return await client.navigate(url);
+  } catch {
+    return self.clients.openWindow(url);
+  }
+};
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(
-    clients.matchAll({ type: 'window' }).then((wins) => {
-      if (wins.length > 0) return wins[0].focus();
-      return clients.openWindow('/');
-    })
-  );
+  event.waitUntil(openTrip(event.notification.data?.url ?? '/'));
 });

@@ -27,6 +27,8 @@ const subscribe = (listener) => {
     return () => listeners.delete(listener);
 };
 
+export const isPwaInstalled = () => installed;
+
 const getSnapshot = () => deferredPrompt !== null && !installed;
 
 const install = async () => {

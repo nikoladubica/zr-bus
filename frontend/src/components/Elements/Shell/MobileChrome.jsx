@@ -7,6 +7,7 @@ import LocationPill from './LocationPill';
 import LogoMark from './LogoMark';
 import MapRetryNotice from './MapRetryNotice';
 import SimulationNotice from './SimulationNotice';
+import TimeSwitch from './TimeSwitch';
 import BottomSheet from '../../UI/BottomSheet';
 import { Icon } from '../../UI';
 import { SHELL_ROUTES, TAB_BAR_HEIGHT } from './shellRoutes';
@@ -63,7 +64,7 @@ const MobileChrome = ({ children }) => {
         <>
             <div
                 ref={topRef}
-                className="absolute z-30 left-3.5 right-3.5 top-[calc(env(safe-area-inset-top,0px)+14px)] flex gap-2"
+                className="absolute z-30 has-[[aria-expanded=true]]:z-[800] left-3.5 right-3.5 top-[calc(env(safe-area-inset-top,0px)+14px)] flex gap-2"
             >
                 <button
                     type="button"
@@ -74,6 +75,7 @@ const MobileChrome = ({ children }) => {
                     <span className="truncate">{t('shell.where')}</span>
                 </button>
                 <LanguageMenu variant="floating" />
+                <TimeSwitch variant="floating" />
             </div>
 
             <div
