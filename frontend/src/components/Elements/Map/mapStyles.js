@@ -30,10 +30,25 @@ const ASSETS = `${typeof window === 'undefined' ? '' : window.location.origin}/m
 export const BASEMAP_SOURCE_ID = 'protomaps';
 const BASEMAP_URL = 'pmtiles:///tiles/zrenjanin.pmtiles';
 
-// pmtiles remembers a failed first request forever and MapLibre never retries a failed source, so both need a fresh start.
+const tilesInView = (map) => {
+    const manager = map.style?.tileManagers?.[BASEMAP_SOURCE_ID];
+    return (manager?.getIds() ?? []).map((id) => manager.getTileByID(id));
+};
+
+// pmtiles remembers a failed first request forever, so it needs a fresh start. MapLibre never retries a failed source,
+// and reloading the source leaves its failed tiles waiting forever, so those are reloaded one by one.
 export const reloadBasemap = (map) => {
     pmtiles.tiles.clear();
-    map.getSource(BASEMAP_SOURCE_ID)?.setUrl(BASEMAP_URL);
+    const tiles = tilesInView(map);
+    const failed = tiles.filter((tile) => tile.state === 'errored').map((tile) => tile.tileID.canonical);
+    if (failed.length) map.refreshTiles(BASEMAP_SOURCE_ID, failed);
+    else if (!tiles.length) map.getSource(BASEMAP_SOURCE_ID)?.setUrl(BASEMAP_URL);
+};
+
+/** Whether the part of the basemap on screen is complete. MapLibre's own checks count failed tiles as loaded. */
+export const isBasemapVisible = (map) => {
+    const tiles = tilesInView(map);
+    return tiles.length > 0 && tiles.every((tile) => tile.state === 'loaded');
 };
 
 export const MAP_COLORS = {

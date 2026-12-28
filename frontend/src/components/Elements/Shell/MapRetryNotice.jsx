@@ -1,3 +1,4 @@
+import { Icon } from '../../UI';
 import useLanguage from '../../../hooks/useLanguage';
 import useStore from '../../../store/client/useStore';
 
@@ -5,6 +6,7 @@ import useStore from '../../../store/client/useStore';
 const MapRetryNotice = ({ className = '' }) => {
     const { t } = useLanguage();
     const retryNow = useStore((state) => state.mapRetry);
+    const setMapRetry = useStore((state) => state.setMapRetry);
 
     if (!retryNow) return null;
 
@@ -20,6 +22,14 @@ const MapRetryNotice = ({ className = '' }) => {
                 className="flex-none min-h-11 px-3 border-0 bg-transparent text-[13px] font-extrabold text-warn underline cursor-pointer"
             >
                 {t('map.retryNow')}
+            </button>
+            <button
+                type="button"
+                aria-label={t('popup.close')}
+                onClick={() => setMapRetry(null)}
+                className="flex-none w-11 h-11 -ml-2 p-0 grid place-items-center border-0 bg-transparent text-warn cursor-pointer"
+            >
+                <Icon name="x" size={18} />
             </button>
         </div>
     );
