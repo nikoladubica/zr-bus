@@ -2,31 +2,34 @@ import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import LegsStrip from './LegsStrip';
+import ReminderButton from './ReminderButton';
 import TripActions from './TripActions';
 import TripTimeline from './TripTimeline';
 import { Icon } from '../../UI';
 import useLanguage from '../../../hooks/useLanguage';
 import { useReminders } from '../../../hooks/useReminders';
-import { isDemoTime } from '../../../utils/appClock';
 import { clockLabel } from '../../../utils/departures';
 import { kreniFromOption } from '../../../utils/kreni';
 import { leaveInfo } from '../../../utils/tripJourney';
 import useStore from '../../../store/client/useStore';
 
-const REMINDER_LEAD_MIN = 2;
+const REMINDER_LEAD_MIN = 10;
 
 const TripDetail = ({ option, from, to, nowMin, isDesktop, timetable, stopsById, nameOf, onBack, onNotice }) => {
     const { t } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
     const setKreni = useStore((state) => state.setKreni);
-    const { schedule, cancel, isScheduled, permDenied } = useReminders();
+    const { schedule, cancel, find } = useReminders();
 
     const firstLeg = option.legs[0];
-    const reminderLine = firstLeg?.lineId ?? 'walk';
-    const reminderStop = from.param;
-    const reminded = isScheduled(reminderLine, reminderStop, option.leave);
-    const reminderMins = Math.max(nowMin, option.leave - REMINDER_LEAD_MIN);
+    const reminderKey = {
+        lineId: firstLeg?.lineId ?? 'walk',
+        stopId: `${from.param}_${to.param}`,
+        depMins: option.leave,
+    };
+    const reminder = find(reminderKey);
+    const alertMin = option.leave - REMINDER_LEAD_MIN;
     const leave = leaveInfo(option, nowMin, t);
 
     const terminusOf = useCallback(
@@ -38,24 +41,28 @@ const TripDetail = ({ option, from, to, nowMin, isDesktop, timetable, stopsById,
     );
 
     const toggleReminder = async () => {
-        const key = { lineId: reminderLine, stopId: reminderStop, depMins: option.leave };
-        if (reminded) {
-            cancel(key);
+        if (reminder) {
+            if (!(await cancel(reminderKey))) onNotice(t('reminder.cancelFailed'));
             return;
         }
-        if (isDemoTime()) {
-            onNotice(t('clock.noReminders'));
-            return;
-        }
-        const ok = await schedule({
-            ...key,
+        const result = await schedule({
+            ...reminderKey,
             leadMin: REMINDER_LEAD_MIN,
-            title: t('planner.reminderTitle'),
+            url: `${location.pathname}${location.search}`,
+            title: t('reminder.title', { n: REMINDER_LEAD_MIN }),
             body: firstLeg
-                ? t('planner.reminderBody', { n: firstLeg.number, time: clockLabel(firstLeg.dep), stop: nameOf(firstLeg.fromLocationId) })
-                : t('planner.reminderBodyWalk', { dest: to.label }),
+                ? t('reminder.body', {
+                      leave: clockLabel(option.leave),
+                      n: firstLeg.number,
+                      time: clockLabel(firstLeg.dep),
+                      stop: nameOf(firstLeg.fromLocationId),
+                      dest: to.label,
+                  })
+                : t('reminder.bodyWalk', { leave: clockLabel(option.leave), dest: to.label }),
         });
-        if (!ok) onNotice(Notification.permission === 'denied' || permDenied ? t('stop.notifBlocked') : t('planner.reminderTooLate'));
+        if (result === 'blocked') onNotice(t('stop.notifBlocked'));
+        else if (result === 'late') onNotice(t('reminder.tooLate', { n: REMINDER_LEAD_MIN }));
+        else if (result !== 'ok') onNotice(t('reminder.failed'));
     };
 
     const share = async () => {
@@ -112,12 +119,18 @@ const TripDetail = ({ option, from, to, nowMin, isDesktop, timetable, stopsById,
             <TripActions
                 isDesktop={isDesktop}
                 leaveText={leave.text}
-                reminded={reminded}
-                reminderTime={clockLabel(reminderMins)}
                 onGo={go}
-                onRemind={toggleReminder}
                 onShare={share}
-            />
+            >
+                <ReminderButton
+                    reminder={reminder}
+                    lead={REMINDER_LEAD_MIN}
+                    alertTime={clockLabel(Math.max(0, alertMin))}
+                    leaveTime={clockLabel(option.leave)}
+                    tooLate={alertMin <= nowMin}
+                    onToggle={toggleReminder}
+                />
+            </TripActions>
             <TripTimeline option={option} from={from} to={to} nowMin={nowMin} nameOf={nameOf} terminusOf={terminusOf} />
         </div>
     );

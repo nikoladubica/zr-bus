@@ -17,6 +17,7 @@ import MapUserLayer from './MapUserLayer';
 import {
     BASEMAP_SOURCE_ID,
     getHomeStyle,
+    isBasemapVisible,
     maplibregl,
     MIN_ZOOM,
     ORBIT_PITCH_SPEED,
@@ -54,8 +55,9 @@ const Map = ({ onStopClick, onLineClick }) => {
     const fetchLines = useStore((state) => state.fetchLines);
     const getCurrentLocation = useStore((state) => state.getCurrentLocation);
     const fetchStopDepartures = useStore((state) => state.fetchStopDepartures);
-    const linesFailed = useStore((state) => state.error);
-    const stopsFailed = useStore((state) => state.stopsError);
+    // A failed refresh of lines or stops that are already drawn leaves nothing missing on the map.
+    const linesFailed = useStore((state) => state.error && !state.data?.length);
+    const stopsFailed = useStore((state) => state.stopsError && !state.allLinesLocations.length);
     const demoPicking = useStore((state) => state.demoPicking);
     const setDemoLocation = useStore((state) => state.setDemoLocation);
     const fetchAllLinesLocations = useStore((state) => state.fetchAllLinesLocations);
@@ -134,13 +136,19 @@ const Map = ({ onStopClick, onLineClick }) => {
         reloadBasemap(map);
         for (let i = 0; i < BASEMAP_CHECKS; i += 1) {
             await wait(BASEMAP_CHECK_MS);
-            if (basemapErrorRef.current || mapRef.current?.getMap() !== map || !map.style) return;
-            if (map.isSourceLoaded(BASEMAP_SOURCE_ID)) {
-                setBasemapFailed(false);
-                return;
-            }
+            if (basemapErrorRef.current || mapRef.current?.getMap() !== map || !useStore.getState().basemapFailed) return;
         }
-    }, [setBasemapFailed]);
+    }, []);
+
+    // The failed tile may be out of view by now, so watch what is on screen instead of waiting for a retry.
+    useEffect(() => {
+        if (!basemapFailed) return undefined;
+        const timer = setInterval(() => {
+            const map = mapRef.current?.getMap();
+            if (map && isBasemapVisible(map)) setBasemapFailed(false);
+        }, BASEMAP_CHECK_MS);
+        return () => clearInterval(timer);
+    }, [basemapFailed, setBasemapFailed]);
 
     const retryFailed = useCallback(
         () => Promise.all([

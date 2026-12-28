@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Link, NavLink } from 'react-router';
 
 import { Card, Icon, IconButton, LineBadge } from '../UI';
-import useAppClock from '../../hooks/useAppClock';
 import useLanguage from '../../hooks/useLanguage';
 import useNow from '../../hooks/useNow';
 import { LEAD_MIN, useReminders } from '../../hooks/useReminders';
@@ -23,7 +22,6 @@ const StopDetailView = () => {
     const { t, name, fmtDistance } = useLanguage();
     const { planLink } = usePlanLink();
     const now = useNow();
-    const { isDemo } = useAppClock();
     const nowMin = minuteOfDay(now);
     const day = dayTypeOf(now);
     const { stopsById, colors, ready, timetable, departuresAt } = useTransit(day);
@@ -184,9 +182,9 @@ const StopDetailView = () => {
                                 {next != null && (
                                     <IconButton
                                         icon="bell"
-                                        label={t(scheduled ? 'stop.cancelReminder' : isDemo ? 'clock.noReminders' : 'stop.remind')}
+                                        label={t(scheduled ? 'stop.cancelReminder' : 'stop.remind')}
                                         active={scheduled}
-                                        disabled={!scheduled && (isDemo || next - nowMin <= LEAD_MIN)}
+                                        disabled={!scheduled && next - nowMin <= LEAD_MIN}
                                         onClick={() =>
                                             scheduled
                                                 ? cancel({ lineId: group.lineId, stopId: stop.id, depMins: next })

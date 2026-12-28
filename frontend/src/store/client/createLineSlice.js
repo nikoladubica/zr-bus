@@ -50,7 +50,7 @@ const createLineSlice = (set, get) => ({
     error: false,
     stopsError: false,
     basemapFailed: false,
-    // Runs the map's next retry at once; null when nothing is being retried.
+    // Runs the map's next retry at once; null when nothing is being retried or the visitor closed the notice.
     mapRetry: null,
     mapCenter: position || { lat: null, lng: null },
     mapZoom: 13,
