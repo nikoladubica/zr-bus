@@ -92,6 +92,8 @@ One store (`store/client/useStore.js`) built from slices; always select with ind
 
 `hooks/useReminders.js` (keys, app time) sits on `utils/reminders.js` (permission, push subscription, localStorage `zrbus_reminders`). The planner alerts 10 min before leaving, stop boards and the home card 5 min before. The backend `push/` module keeps pending alerts in `push_reminders`, polls every 5 s and deletes a row before sending it, so nothing is sent twice. It only posts to known push services (`push.logic.ts`), because the endpoint comes from the visitor. Alerts for the installed app are `highAlert`: they stay on screen and vibrate longer (`src/sw.js`). iPhone allows notifications only in the installed app.
 
+Reminders and the header clock: `fireAt` is always a real instant (`Date.now()` plus the minutes left until the alert), and the server only knows real time. With no chosen time, the minutes left come from the real clock. With a chosen time they are counted from that time, so at a chosen 12:55 a 13:05 alert arrives 10 real minutes later. Such an entry has `demo: true`, a `_demo` tag and a title starting with "Proba:", so it never mixes with a real reminder. Changing or resetting the clock cancels it; closing the tab does not, so it still arrives.
+
 ## i18n
 
 `const { t, name, local, lang, fmtNumber } = useLanguage()`. Add keys to `i18n/messages.js` (`lat`, `en`; `cyr` is transliterated when omitted). `name(entity)` for stops/destinations (`lat_name`/`cyr_name`). No hard-coded user-facing strings in components.
