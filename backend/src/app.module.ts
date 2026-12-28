@@ -16,6 +16,7 @@ import { SitemapModule } from './sitemap/sitemap.module';
 import { TimetableModule } from './timetable/timetable.module';
 import { OsmModule } from './osm/osm.module';
 import { SuburbanModule } from './suburban/suburban.module';
+import { PushModule } from './push/push.module';
 
 @Module({
     imports: [
@@ -35,6 +36,7 @@ import { SuburbanModule } from './suburban/suburban.module';
         TimetableModule,
         OsmModule,
         SuburbanModule,
+        PushModule,
     ],
     controllers: [AppController],
     providers: [AppService],

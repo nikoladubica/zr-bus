@@ -20,6 +20,7 @@ export default defineConfig({
         "favicon.ico",
         "favicon-16x16.png",
         "favicon-32x32.png",
+        "notification-badge.png",
       ],
       manifest: {
         name: "ZR Bus - Gradski prevoz Zrenjanin",
