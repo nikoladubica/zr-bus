@@ -6,6 +6,7 @@ import PageHead from '../Elements/PageHead';
 import { Eyebrow, Icon, LineBadge, SegmentedControl } from '../UI';
 import useHydrated from '../../hooks/useHydrated';
 import useLanguage from '../../hooks/useLanguage';
+import useNow from '../../hooks/useNow';
 import { useSSGData } from '../../context/SSGDataContext.jsx';
 import { API_URL } from '../../utils/api';
 import { belgradeDayType } from '../../utils/planner';
@@ -90,7 +91,8 @@ const InterCityRoute = ({ corridor }) => {
     const [activeLineId, setActiveLineId] = useState(null);
     const [tabChoice, setActiveTab] = useState(null);
     const hydrated = useHydrated();
-    const activeTab = tabChoice ?? (hydrated ? belgradeDayType() : 'workday');
+    const now = useNow();
+    const activeTab = tabChoice ?? (hydrated ? belgradeDayType(now) : 'workday');
 
     useEffect(() => {
         if (ssgData?.lines) return;

@@ -1,10 +1,11 @@
+import { appNow, subscribeAppClock } from '../appClock';
 import { belgradeMinuteOfDay } from '../planner/clock';
 
 export const DAY_S = 24 * 60 * 60;
 
 const wrap = (seconds) => ((seconds % DAY_S) + DAY_S) % DAY_S;
 
-export const belgradeSecondOfDay = (date = new Date()) => belgradeMinuteOfDay(date) * 60 + date.getSeconds();
+export const belgradeSecondOfDay = (date = appNow()) => belgradeMinuteOfDay(date) * 60 + date.getSeconds();
 
 /** Simulated time of day in seconds. Knows nothing about vehicles, so any layer can share it. */
 export const createSimClock = () => {
@@ -66,3 +67,5 @@ export const createSimClock = () => {
 };
 
 export const simClock = createSimClock();
+
+subscribeAppClock(() => simClock.seek(belgradeSecondOfDay()));

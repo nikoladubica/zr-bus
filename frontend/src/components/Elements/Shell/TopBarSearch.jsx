@@ -99,7 +99,7 @@ const TopBarSearch = ({ inputRef }) => {
     const showList = open && query.trim().length > 0;
 
     return (
-        <div ref={wrapRef} className="relative flex-1 max-w-[440px] ml-auto">
+        <div ref={wrapRef} className="relative flex-1 min-w-0 max-w-[440px] ml-auto">
             <label className="h-11 flex items-center gap-2.5 px-3.5 rounded-[13px] bg-surface-2 text-ink-3 focus-within:bg-surface focus-within:shadow-pop-sm">
                 <Icon name="search" size={18} />
                 <input

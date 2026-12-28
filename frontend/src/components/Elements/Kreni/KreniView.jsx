@@ -3,9 +3,11 @@ import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useMap } from 'react-map-gl/maplibre';
 
 import { Icon, LineBadge } from '../../UI';
+import useAppClock from '../../../hooks/useAppClock';
 import useLanguage from '../../../hooks/useLanguage';
 import useTimetable from '../../../hooks/useTimetable';
 import useWalkTracker from '../../../hooks/useWalkTracker';
+import { appNow } from '../../../utils/appClock';
 import { clockLabel } from '../../../utils/departures';
 import { assess, DEPARTED_AFTER_MIN, LATE_HOLD_MS, nextRunAfter, statusOf } from '../../../utils/kreni';
 import { bboxOf } from '../../../utils/mapGeometry';
@@ -19,9 +21,9 @@ const LATE_VIBRATION = [200, 80, 200];
 const TONE = { ok: 'text-ok', hurry: 'text-soon', arrived: 'text-ok', departed: 'text-soon', locating: 'text-ink-2' };
 
 const useTick = (intervalMs) => {
-    const [now, setNow] = useState(() => new Date());
+    const [now, setNow] = useState(appNow);
     useEffect(() => {
-        const timer = setInterval(() => setNow(new Date()), intervalMs);
+        const timer = setInterval(() => setNow(appNow()), intervalMs);
         return () => clearInterval(timer);
     }, [intervalMs]);
     return now;
@@ -38,6 +40,7 @@ const KreniView = ({ kreni }) => {
     const setMapInsets = useStore((state) => state.setMapInsets);
 
     const now = useTick(1000);
+    const { isDemo: isDemoTime } = useAppClock();
     const day = belgradeDayType(now);
     const nowMin = belgradeMinuteOfDay(now) + now.getSeconds() / 60;
     const { timetable } = useTimetable(day);
@@ -331,6 +334,12 @@ const KreniView = ({ kreni }) => {
                             <Icon name="lock" size={14} />
                             {t(isDemo ? 'kreni.demoWalk' : 'planner.goNote')}
                         </p>
+                        {isDemoTime && (
+                            <p className="mt-1.5 mb-0 flex items-start gap-1.5 text-xs font-semibold text-soon">
+                                <Icon name="clock" size={14} />
+                                {t('clock.notReal')}
+                            </p>
+                        )}
 
                         <button
                             type="button"

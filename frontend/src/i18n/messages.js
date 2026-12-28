@@ -81,6 +81,22 @@ const messages = {
         en: 'None are running right now, the first one leaves at {time}.',
     },
 
+    'clock.open': { lat: 'Vreme {time}, promeni', en: 'Time {time}, change' },
+    'clock.openDemo': { lat: 'Izabrano vreme {time}, promeni', en: 'Chosen time {time}, change' },
+    'clock.title': { lat: 'Vreme u aplikaciji', en: 'Time in the app' },
+    'clock.body': {
+        lat: 'Pomerite vreme i pogledajte polaske i autobuse u drugo doba radnog dana.',
+        en: 'Move the time to see departures and buses at another hour of a weekday.',
+    },
+    'clock.demoBody': {
+        lat: 'Ovo nije stvarno vreme. Polasci i autobusi prate red vožnje za radni dan.',
+        en: 'This is not the real time. Departures and buses follow the weekday timetable.',
+    },
+    'clock.busiest': { lat: 'Vidi najprometnije vreme: {time}', en: 'See the busiest time: {time}' },
+    'clock.reset': { lat: 'Vrati stvarno vreme', en: 'Back to the real time' },
+    'clock.noReminders': { lat: 'Podsetnici rade samo u stvarnom vremenu', en: 'Reminders only work in real time' },
+    'clock.notReal': { lat: 'Vreme nije stvarno, izabrali ste ga u aplikaciji', en: 'Not the real time: you chose it in the app' },
+
     'demo.title': { lat: 'Niste u Zrenjaninu', en: "You're not in Zrenjanin" },
     'demo.body': {
         lat: 'ZR Bus radi samo u Zrenjaninu i okolini, pa vašu lokaciju ne prikazujemo. Izaberite probnu lokaciju u gradu i isprobajte sve kao da ste ovde.',
