@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import DepartureBoard from './DepartureBoard';
 import GuideCard from './GuideCard';
 import HeroCard from './HeroCard';
+import InstallCard from './InstallCard';
 import LocationPrompt from './LocationPrompt';
 import NearbyStops from './NearbyStops';
 import SavedStrip from './SavedStrip';
@@ -249,6 +250,8 @@ const BlizuHome = () => {
                     onDemo={startDemoPicking}
                 />
             )}
+
+            <InstallCard />
 
             {status === 'error' && (
                 <Card className="flex flex-col gap-3">

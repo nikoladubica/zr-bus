@@ -1,11 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadEnv } from 'vite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, 'dist');
-const apiUrl = process.env.VITE_API_URL ?? 'http://localhost:3000';
-const siteUrl = process.env.VITE_SITE_URL ?? 'https://zrbus.ddns.net';
+// Only Vite reads .env by itself; without this the build asks localhost for the lines and skips their pages.
+const env = loadEnv('production', __dirname, 'VITE_');
+const apiUrl = env.VITE_API_URL || 'http://localhost:3000';
+const siteUrl = env.VITE_SITE_URL || 'https://zrbus.ddns.net';
 
 const { render } = await import('./.vite-ssg-temp/entry-server.mjs');
 
@@ -160,8 +163,8 @@ async function fetchLoaderData(routePath) {
 const TITLE_RE = /<title[^>]*>[\s\S]*?<\/title>/gi;
 const META_HELMET_RE = /<meta\s+(?:name="(?:description|robots|twitter:[^"]+)"|property="(?:og:[^"]+)")[^>]*>/gi;
 const CANONICAL_LINK_RE = /<link\s[^>]*rel="canonical"[^>]*\/?>/gi;
-const JSON_LD_RE = /<script\s[^>]*type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/gi;
 
+// JSON-LD stays in the body: React does not move scripts to the head, so hydration expects it there.
 function extractAndStripHeadTags(html) {
     const tags = [];
 
@@ -172,14 +175,11 @@ function extractAndStripHeadTags(html) {
     while ((t = META_HELMET_RE.exec(html)) !== null) tags.push(t[0]);
     CANONICAL_LINK_RE.lastIndex = 0;
     while ((t = CANONICAL_LINK_RE.exec(html)) !== null) tags.push(t[0]);
-    JSON_LD_RE.lastIndex = 0;
-    while ((t = JSON_LD_RE.exec(html)) !== null) tags.push(t[0]);
 
     const stripped = html
         .replace(TITLE_RE, '')
         .replace(META_HELMET_RE, '')
-        .replace(CANONICAL_LINK_RE, '')
-        .replace(JSON_LD_RE, '');
+        .replace(CANONICAL_LINK_RE, '');
 
     return { tags, stripped };
 }
@@ -219,7 +219,9 @@ for (const routePath of allRoutes) {
             }
         }
 
-        page = page.replace('<div id="root">', `<div id="root" data-server-rendered="true">${stripped}`);
+        // The browser does not get the loader data, so pages built with it cannot be hydrated.
+        const hydratePath = loaderData ? '' : routePath;
+        page = page.replace('<div id="root">', () => `<div id="root" data-hydrate-path="${hydratePath}">${stripped}`);
 
         const outDir = routePath === '/'
             ? distDir

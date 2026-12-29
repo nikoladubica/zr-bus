@@ -108,6 +108,8 @@ MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps sty
 - `LineBadge` has an accessible name ("Linija 10A"); `aria-live` only on the hero countdown and in Kreni.
 - Text colours meet WCAG AA in both themes; `LineBadge` picks the text colour with the higher contrast (luminance threshold 0.2).
 - Every public route is prerendered by `ssg.mjs` (also writes `dist/sitemap.xml`); each page sets its own `PageHead` (title, description, canonical). `/sacuvano` is noindex; `/kreni` is noindex and not prerendered.
+- The web server must try `$uri/index.html` before falling back to `/index.html`, or every address returns the home page's HTML. `main.jsx` hydrates only when `data-hydrate-path` matches the address and there is no query string; pages built with loader data (timetables, villages, corridors) are rendered from scratch, because the browser does not get that data. Anything read from the device at first render must match the prerendered HTML: use `useHydrated`, or `hydrationState` in `useStore.js`.
+- `Blizu/InstallCard.jsx` offers the PWA on the mobile home: a button after `beforeinstallprompt` (whose default banner `usePwaInstall.js` blocks), the Share steps on iPhone. Closing it is remembered in localStorage `zrbus_install_dismissed`.
 
 ## Known Incomplete Areas
 
