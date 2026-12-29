@@ -11,7 +11,9 @@ import App from './App.jsx';
 localStorage.removeItem('retro');
 
 const container = document.getElementById('root');
-const isSSR = container.hasAttribute('data-server-rendered');
+// Servers answer unknown addresses with the home page, and its HTML must not be hydrated as another page.
+const pagePath = window.location.pathname.replace(/(.)\/+$/, '$1');
+const canHydrate = container.dataset.hydratePath === pagePath && !window.location.search;
 
 const app = (
     <StrictMode>
@@ -27,7 +29,7 @@ const app = (
     </StrictMode>
 );
 
-if (isSSR) {
+if (canHydrate) {
     hydrateRoot(container, app);
 } else {
     createRoot(container).render(app);

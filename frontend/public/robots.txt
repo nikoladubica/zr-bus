@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://zrbus.ddns.net/sitemap.xml
+Sitemap: https://zrbus.nikolacucukovic.com/sitemap.xml

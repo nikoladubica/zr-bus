@@ -37,7 +37,7 @@ export const subscribeReminders = (listener) => {
     return () => listeners.delete(listener);
 };
 
-const isAppleMobile = () =>
+export const isAppleMobile = () =>
     /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 /** 'ok', 'install' (iPhone and iPad allow notifications only in the installed app) or 'none'. */

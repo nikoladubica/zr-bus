@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 
 import { Icon, SegmentedControl } from '../../UI';
 import { useTheme } from '../../../context/ThemeContext.jsx';
+import useHydrated from '../../../hooks/useHydrated';
 import useLanguage from '../../../hooks/useLanguage';
 import usePwaInstall from '../../../hooks/usePwaInstall';
 
@@ -9,6 +10,7 @@ const MoreSettings = () => {
     const { t, lang, setLang } = useLanguage();
     const { theme, setTheme } = useTheme();
     const { canInstall, install } = usePwaInstall();
+    const hydrated = useHydrated();
 
     const options = [
         { value: 'light', label: t('theme.light') },
@@ -32,7 +34,7 @@ const MoreSettings = () => {
             </div>
             <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-bold text-ink">{t('settings.theme')}</span>
-                <SegmentedControl options={options} value={theme} onChange={setTheme} className="max-w-[180px]" />
+                <SegmentedControl options={options} value={hydrated ? theme : 'light'} onChange={setTheme} className="max-w-[180px]" />
             </div>
             {canInstall && (
                 <button

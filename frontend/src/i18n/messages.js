@@ -214,6 +214,13 @@ const messages = {
     'home.moreStops': { lat: 'Još stanica u blizini', en: 'More stops nearby' },
     'home.guideTitle': { lat: 'Prvi put u Zrenjaninu?', en: 'New to Zrenjanin?' },
     'home.guideLink': { lat: 'Vodič', en: 'Guide' },
+    'install.title': { lat: 'ZR Bus kao aplikacija', en: 'ZR Bus as an app' },
+    'install.body': { lat: 'Uvek pri ruci.', en: 'Always at hand.' },
+    'install.bodyApple': {
+        lat: 'Dodirnite Podeli, pa Dodaj na početni ekran.',
+        en: 'Tap Share, then Add to Home Screen.',
+    },
+    'install.button': { lat: 'Instaliraj', en: 'Install' },
     'home.locPending': { lat: 'Određujem vašu lokaciju…', en: 'Finding your location…' },
     'home.locTitle': {
         lat: 'Uključite lokaciju da vidimo najbližu stanicu',
