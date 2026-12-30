@@ -5,7 +5,7 @@ import { authFetch } from '../utils/api';
 const ERRORS = {
     401: 'Prijava je istekla. Odjavi se i prijavi ponovo.',
     403: 'Samo administrator može da vidi ove podatke.',
-    500: 'Greška na serveru (500). Proveri da li je pokrenuta migracija 011_logs_and_visits.sql.',
+    500: 'Greška na serveru (500). Proveri da li su pokrenute sve migracije iz backend/migrations.',
 };
 
 const load = async (url) => {

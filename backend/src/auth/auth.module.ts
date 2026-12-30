@@ -2,14 +2,18 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { DatabaseModule } from 'src/database/database.module';
 import { UsersModule } from 'src/users/users.module';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { authProviders } from './auth.providers';
+import { TwoFactorService } from './two-factor.service';
 
 @Module({
     imports: [
+        DatabaseModule,
         UsersModule,
         PassportModule,
         JwtModule.registerAsync({
@@ -21,7 +25,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
             }),
         }),
     ],
-    providers: [AuthService, JwtStrategy, JwtAuthGuard],
+    providers: [...authProviders, AuthService, TwoFactorService, JwtStrategy, JwtAuthGuard],
     controllers: [AuthController],
     exports: [JwtAuthGuard, JwtModule],
 })
