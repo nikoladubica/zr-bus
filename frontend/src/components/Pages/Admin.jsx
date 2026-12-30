@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import L from 'leaflet';
 import '../../admin.css';
 
+import AccountTab from '../Elements/Admin/AccountTab';
 import LogsTab from '../Elements/Admin/LogsTab';
 import VisitsTab from '../Elements/Admin/VisitsTab';
 import ToastContainer, { ToastProvider, useToast } from '../UI/Toast';
@@ -29,7 +30,7 @@ import useStore from '../../store/client/useStore';
 
 // ─── shared helpers ────────────────────────────────────────────────────────────
 
-const TABS = ['Linije', 'Stanice', 'Dodela stanica', 'Polasci', 'Rute', 'Posete', 'Dnevnik'];
+const TABS = ['Linije', 'Stanice', 'Dodela stanica', 'Polasci', 'Rute', 'Posete', 'Dnevnik', 'Nalog'];
 
 const DAY_TYPES = [
     { value: 'workday', label: 'Radni dan' },
@@ -1975,6 +1976,7 @@ const AdminInner = () => {
             case 4: return <RoutesTab />;
             case 5: return <VisitsTab />;
             case 6: return <LogsTab />;
+            case 7: return <AccountTab />;
             default: return null;
         }
     }, [activeTab]);
