@@ -8,6 +8,8 @@ export const [LINES_ROUTES, LINES_LOCATIONS, LINES_LOCATIONS_DEPARTURES] = [
 ];
 
 export const AUTH_LOGIN = `${API_URL}/auth/login`;
+export const AUTH_PASSWORD = `${API_URL}/auth/password`;
+export const AUTH_TWO_FACTOR = `${API_URL}/auth/2fa`;
 
 export const LINES_API = `${API_URL}/lines`;
 export const LOCATIONS_API = `${API_URL}/locations`;

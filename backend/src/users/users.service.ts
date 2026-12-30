@@ -13,4 +13,12 @@ export class UsersService {
     async findByUsername(username: string): Promise<User | null> {
         return this.usersRepository.findOne({ where: { username } });
     }
+
+    async findById(id: number): Promise<User | null> {
+        return this.usersRepository.findOneBy({ id });
+    }
+
+    async setPasswordHash(id: number, password_hash: string) {
+        await this.usersRepository.update({ id }, { password_hash });
+    }
 }

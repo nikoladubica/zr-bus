@@ -32,8 +32,8 @@ registerRoute(
   }
 );
 
-// Reminders and the admin's logs and visits must never come from the cache.
-const UNCACHED = ['push/', 'logs', 'visits'].map((path) => `${apiPath}${path}`);
+// Reminders and the admin's account, logs and visits must never come from the cache.
+const UNCACHED = ['push/', 'auth/', 'logs', 'visits'].map((path) => `${apiPath}${path}`);
 
 registerRoute(
   ({ url }) =>

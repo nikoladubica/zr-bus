@@ -24,6 +24,7 @@ zr-bus/
 │       ├── lines-routes/       GIS polyline routes (ST_AsGeoJSON)
 │       ├── locations/          Bus stops (lat/lng, names)
 │       ├── push/               Reminders sent as Web Push
+│       ├── auth/               Admin sign-in, two-factor codes, password change
 │       ├── app-logs/           Debug log for the admin (not `logs/`: .gitignore skips that name)
 │       ├── visits/             Anonymous visitors per day
 │       ├── timetable/          Compact timetable endpoint for the planner and boards
@@ -55,7 +56,7 @@ npm run frontend     # Vite only
 MariaDB, credentials in `backend/.env`:
 - `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=zr_bus`
 
-Tables: `lines`, `locations`, `lines_locations`, `lines_locations_departures`, `lines_routes`, `push_reminders`, `app_logs`, `visit_days`
+Tables: `lines`, `locations`, `lines_locations`, `lines_locations_departures`, `lines_routes`, `push_reminders`, `app_logs`, `visit_days`, `user_security`, `user_recovery_codes`
 
 Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_AsGeoJSON` to return GeoJSON.
 
@@ -76,6 +77,9 @@ Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_As
 | GET | /suburban/:slug | One village: lines, stops, routes, departures |
 | GET | /push/key | VAPID public key (503 when push is off) |
 | POST, DELETE | /push/reminders | Schedule or cancel one device's alert |
+| POST | /auth/login | Token, or `two_factor_required` when a `code` is needed too |
+| POST | /auth/password | Change your own password |
+| GET | /auth/2fa | Whether two-factor is on; POST `/setup`, `/enable`, `/disable` change it |
 | GET | /logs?level=error\|warn\|log | Last 200 log rows (admin) |
 | POST | /logs/reminder-failed | A device reports why push did not work; 30 per minute for all devices together |
 | GET | /visits?days=7\|30\|90 | Visitors per day and the total of devices (admin) |
@@ -100,9 +104,13 @@ One store (`store/client/useStore.js`) built from slices; always select with ind
 
 Reminders and the header clock: `fireAt` is always a real instant (`Date.now()` plus the minutes left until the alert), and the server only knows real time. With no chosen time, the minutes left come from the real clock. With a chosen time they are counted from that time, so at a chosen 12:55 a 13:05 alert arrives 10 real minutes later. Such an entry has `demo: true`, a `_demo` tag and a title starting with "Proba:", so it never mixes with a real reminder. Changing or resetting the clock cancels it; closing the tab does not, so it still arrives.
 
+## Admin sign-in
+
+Two-factor works with Google Authenticator (`auth/totp.ts`, SHA-1, 6 digits, 30 s; the app ignores any other setting) and is managed in the admin tab "Nalog". The secret is stored encrypted with `TWO_FACTOR_KEY` (`secret-box.ts`); losing or changing that key makes app codes unusable, but recovery codes still work. Each app code and recovery code is accepted once. Wrong passwords (20) and codes (10) are limited per account for 15 minutes, in memory, not per IP, because nginx does not pass the address on. Changing the password or turning two-factor on sets `tokens_valid_from`, which signs out every other session. Wrong passwords or codes inside the admin answer 403, because 401 means the session has ended.
+
 ## Admin log and visits
 
-`AppLogger` (`app-logs/`) replaces Nest's logger: everything still goes to the console, and warnings, errors and the app's own `Logger.log` messages are also kept in `app_logs` for 14 days (tab "Dnevnik"). Use `new Logger(Name.name)` and never log push endpoints or other visitor data. `utils/visits.js` counts each device once per Belgrade day; the device remembers the day itself (localStorage `zrbus_last_visit`), so the server stores only daily totals in `visit_days` (tab "Posete"). Signed-in admins and known bots are not counted. The service worker must not cache `/logs` or `/visits` (`UNCACHED` in `src/sw.js`).
+`AppLogger` (`app-logs/`) replaces Nest's logger: everything still goes to the console, and warnings, errors and the app's own `Logger.log` messages are also kept in `app_logs` for 14 days (tab "Dnevnik"). Use `new Logger(Name.name)` and never log push endpoints or other visitor data. `utils/visits.js` counts each device once per Belgrade day; the device remembers the day itself (localStorage `zrbus_last_visit`), so the server stores only daily totals in `visit_days` (tab "Posete"). Signed-in admins and known bots are not counted. The service worker must not cache `/auth`, `/logs` or `/visits` (`UNCACHED` in `src/sw.js`).
 
 ## i18n
 
@@ -127,13 +135,14 @@ MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps sty
 - Guide fares section is a placeholder.
 - Without VAPID keys or migration 010, reminders fall back to a service worker timer that only works while the app is open; on iPhone and iPad they cannot be set at all.
 - Without migration 011 the admin tabs "Posete" and "Dnevnik" show an error and nothing is counted or logged.
+- Without migration 012 nobody can sign in to the admin, so run it before deploying.
 - The planner covers today only, so a reminder cannot be set for tomorrow.
 
 ## Deployment - Required Environment Variables
 
 Before building or deploying, copy each package's `.env.example` to `.env` and fill in real values. **Never commit `.env` files.**
 
-**`backend/.env`** - `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.nikolacucukovic.com`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator - `POST /lines-routes/generate`), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (push alerts; keys from `npx web-push generate-vapid-keys`, subject is the site's `https:` URL or a `mailto:`; changing the keys drops every pending alert).
+**`backend/.env`** - `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `NODE_ENV=production`, `ALLOWED_ORIGIN` (frontend origin, e.g. `https://zrbus.nikolacucukovic.com`), `PORT` (optional, defaults to 3000), `ORS_API_KEY` (OpenRouteService key for the admin route generator - `POST /lines-routes/generate`), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (push alerts; keys from `npx web-push generate-vapid-keys`, subject is the site's `https:` URL or a `mailto:`; changing the keys drops every pending alert), `TWO_FACTOR_KEY` (at least 32 characters, from `openssl rand -hex 32`; needed to turn on two-factor sign-in, do not change it afterwards).
 
 **`frontend/.env`** - `VITE_API_URL` (backend origin including the `/api` prefix, e.g. `https://zrbus.nikolacucukovic.com/api`). Set at Vite build time; drives the API base URL, the PWA service-worker cache pattern and the SSG data fetches. `VITE_SITE_URL` sets canonical and sitemap URLs.
 
