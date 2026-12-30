@@ -7,6 +7,7 @@ import { ThemeProvider } from './context/ThemeContext.jsx';
 import LanguageProvider from './context/LanguageContext.jsx';
 import './index.css';
 import App from './App.jsx';
+import { startVisitCount } from './utils/visits';
 
 localStorage.removeItem('retro');
 
@@ -34,3 +35,5 @@ if (canHydrate) {
 } else {
     createRoot(container).render(app);
 }
+
+startVisitCount();

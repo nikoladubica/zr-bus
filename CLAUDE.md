@@ -24,6 +24,8 @@ zr-bus/
 │       ├── lines-routes/       GIS polyline routes (ST_AsGeoJSON)
 │       ├── locations/          Bus stops (lat/lng, names)
 │       ├── push/               Reminders sent as Web Push
+│       ├── app-logs/           Debug log for the admin (not `logs/`: .gitignore skips that name)
+│       ├── visits/             Anonymous visitors per day
 │       ├── timetable/          Compact timetable endpoint for the planner and boards
 │       └── sitemap/            Dynamic /sitemap.xml
 └── frontend/       React SPA, prerendered by ssg.mjs
@@ -53,7 +55,7 @@ npm run frontend     # Vite only
 MariaDB, credentials in `backend/.env`:
 - `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=zr_bus`
 
-Tables: `lines`, `locations`, `lines_locations`, `lines_locations_departures`, `lines_routes`, `push_reminders`
+Tables: `lines`, `locations`, `lines_locations`, `lines_locations_departures`, `lines_routes`, `push_reminders`, `app_logs`, `visit_days`
 
 Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_AsGeoJSON` to return GeoJSON.
 
@@ -74,6 +76,10 @@ Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_As
 | GET | /suburban/:slug | One village: lines, stops, routes, departures |
 | GET | /push/key | VAPID public key (503 when push is off) |
 | POST, DELETE | /push/reminders | Schedule or cancel one device's alert |
+| GET | /logs?level=error\|warn\|log | Last 200 log rows (admin) |
+| POST | /logs/reminder-failed | A device reports why push did not work; 30 per minute for all devices together |
+| GET | /visits?days=7\|30\|90 | Visitors per day and the total of devices (admin) |
+| POST | /visits | Counts one visitor for today |
 | GET | /timetable?day=workday\|saturday\|sunday | Compact city-line timetable: per line variant, ordered `[location_id, [minutes]]`; cached 10 min |
 
 ## Frontend State (Zustand)
@@ -90,9 +96,13 @@ One store (`store/client/useStore.js`) built from slices; always select with ind
 
 ## Reminders (Web Push)
 
-`hooks/useReminders.js` (keys, app time) sits on `utils/reminders.js` (permission, push subscription, localStorage `zrbus_reminders`). The planner alerts 10 min before leaving, stop boards and the home card 5 min before. The backend `push/` module keeps pending alerts in `push_reminders`, polls every 5 s and deletes a row before sending it, so nothing is sent twice. It only posts to known push services (`push.logic.ts`), because the endpoint comes from the visitor. Alerts for the installed app are `highAlert`: they stay on screen and vibrate longer (`src/sw.js`). iPhone allows notifications only in the installed app.
+`hooks/useReminders.js` (keys, app time) sits on `utils/reminders.js` (permission, push subscription, localStorage `zrbus_reminders`). The planner alerts 10 min before leaving, stop boards and the home card 5 min before. The backend `push/` module keeps pending alerts in `push_reminders`, polls every 5 s and deletes a row before sending it, so nothing is sent twice. It only posts to known push services (`push.logic.ts`), because the endpoint comes from the visitor. Alerts for the installed app are `highAlert`: they stay on screen and vibrate longer (`src/sw.js`). iPhone allows notifications only in the installed app. When push fails, other devices fall back to a service worker timer, but on iPhone and iPad the reminder is refused (`unavailable`), because iOS stops that timer.
 
 Reminders and the header clock: `fireAt` is always a real instant (`Date.now()` plus the minutes left until the alert), and the server only knows real time. With no chosen time, the minutes left come from the real clock. With a chosen time they are counted from that time, so at a chosen 12:55 a 13:05 alert arrives 10 real minutes later. Such an entry has `demo: true`, a `_demo` tag and a title starting with "Proba:", so it never mixes with a real reminder. Changing or resetting the clock cancels it; closing the tab does not, so it still arrives.
+
+## Admin log and visits
+
+`AppLogger` (`app-logs/`) replaces Nest's logger: everything still goes to the console, and warnings, errors and the app's own `Logger.log` messages are also kept in `app_logs` for 14 days (tab "Dnevnik"). Use `new Logger(Name.name)` and never log push endpoints or other visitor data. `utils/visits.js` counts each device once per Belgrade day; the device remembers the day itself (localStorage `zrbus_last_visit`), so the server stores only daily totals in `visit_days` (tab "Posete"). Signed-in admins and known bots are not counted. The service worker must not cache `/logs` or `/visits` (`UNCACHED` in `src/sw.js`).
 
 ## i18n
 
@@ -115,7 +125,8 @@ MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps sty
 
 - Weekend timetables: the DB only has weekday data, so Saturday and Sunday plans and boards are empty.
 - Guide fares section is a placeholder.
-- Without VAPID keys or migration 010, reminders fall back to a service worker timer that only works while the app is open.
+- Without VAPID keys or migration 010, reminders fall back to a service worker timer that only works while the app is open; on iPhone and iPad they cannot be set at all.
+- Without migration 011 the admin tabs "Posete" and "Dnevnik" show an error and nothing is counted or logged.
 - The planner covers today only, so a reminder cannot be set for tomorrow.
 
 ## Deployment - Required Environment Variables

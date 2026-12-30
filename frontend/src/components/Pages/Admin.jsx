@@ -6,6 +6,8 @@ import { Link, useNavigate } from 'react-router';
 import L from 'leaflet';
 import '../../admin.css';
 
+import LogsTab from '../Elements/Admin/LogsTab';
+import VisitsTab from '../Elements/Admin/VisitsTab';
 import ToastContainer, { ToastProvider, useToast } from '../UI/Toast';
 import { DEPARTURES_API, LINES_API, LINES_LOCATIONS_API, LINES_ROUTES, LOCATIONS_API, OSM_API, authFetch } from '../../utils/api';
 import { position } from '../../utils/enums';
@@ -27,7 +29,7 @@ import useStore from '../../store/client/useStore';
 
 // ─── shared helpers ────────────────────────────────────────────────────────────
 
-const TABS = ['Linije', 'Stanice', 'Dodela stanica', 'Polasci', 'Rute'];
+const TABS = ['Linije', 'Stanice', 'Dodela stanica', 'Polasci', 'Rute', 'Posete', 'Dnevnik'];
 
 const DAY_TYPES = [
     { value: 'workday', label: 'Radni dan' },
@@ -1971,6 +1973,8 @@ const AdminInner = () => {
             case 2: return <AssignmentsTab />;
             case 3: return <DeparturesTab />;
             case 4: return <RoutesTab />;
+            case 5: return <VisitsTab />;
+            case 6: return <LogsTab />;
             default: return null;
         }
     }, [activeTab]);
@@ -1991,7 +1995,7 @@ const AdminInner = () => {
             </div>
             <div style={{ padding: '8px', flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                 <div style={{ maxWidth: 720, margin: '0 auto', width: '100%', flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                    <div style={{ display: 'flex', borderBottom: '2px solid #808080', marginBottom: 0, flexShrink: 0 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', borderBottom: '2px solid #808080', marginBottom: 0, flexShrink: 0 }}>
                         {TABS.map((tab, i) => (
                             <button
                                 key={tab}
