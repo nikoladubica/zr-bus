@@ -7,7 +7,7 @@ const LEAVE_SCALE_MIN = 10;
 
 const HeroCard = ({ departure, walk, showLeave, fromLabel, nameOf, onGo }) => {
     const { t, fmtNumber } = useLanguage();
-    const { schedule, cancel, isScheduled, permDenied } = useReminders();
+    const { schedule, cancel, isScheduled, problem } = useReminders();
 
     const { number, color, lineId, locationId, destId, viaId, mins, until } = departure;
     const leave = until - walk;
@@ -112,7 +112,7 @@ const HeroCard = ({ departure, walk, showLeave, fromLabel, nameOf, onGo }) => {
                     <Icon name="bell" size={20} />
                 </button>
             </div>
-            {permDenied && <p className="mt-2 mb-0 text-xs text-[#FFB27A]">{t('stop.notifBlocked')}</p>}
+            {problem && <p className="mt-2 mb-0 text-xs text-[#FFB27A]">{t(problem)}</p>}
         </section>
     );
 };

@@ -23,6 +23,10 @@ const MAX_PER_DEVICE = 20;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// The endpoint itself stays out of the log: whoever has it can address the device.
+const deviceOf = (reminder: Pick<PushReminder, 'endpoint' | 'endpoint_hash'>) =>
+    `${new URL(reminder.endpoint).hostname}, device ${reminder.endpoint_hash.slice(0, 8)}`;
+
 @Injectable()
 export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly logger = new Logger(PushService.name);
@@ -80,6 +84,10 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
             );
         }
         await this.reminders.upsert(reminder, ['endpoint_hash', 'tag']);
+        const minutes = Math.round((reminder.fire_at - Date.now()) / 60000);
+        this.logger.log(
+            `Reminder set, due in ${minutes} min (${deviceOf(reminder)})`,
+        );
         return { ok: true };
     }
 
@@ -134,7 +142,12 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
         for (let attempt = 0; ; attempt++) {
             const ttl = Math.floor((expires_at - Date.now()) / 1000);
-            if (ttl <= 0) return;
+            if (ttl <= 0) {
+                this.logger.warn(
+                    `Reminder expired before it was sent (${deviceOf(reminder)})`,
+                );
+                return;
+            }
             try {
                 await webpush.sendNotification(
                     { endpoint, keys: { p256dh, auth } },
@@ -142,16 +155,21 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
                     // High urgency wakes a phone that is saving battery.
                     { TTL: ttl, urgency: 'high', timeout: SEND_TIMEOUT_MS },
                 );
+                this.logger.log(`Reminder sent (${deviceOf(reminder)})`);
                 return;
             } catch (error) {
                 const status = error.statusCode;
-                const gone = status === 404 || status === 410;
                 const permanent =
                     status >= 400 && status < 500 && status !== 429;
                 const delay = RETRY_DELAYS_MS[attempt];
-                if (gone) return;
                 if (permanent || delay === undefined) {
-                    this.logger.warn(`Push failed: ${status ?? error.message}`);
+                    // The body says why, for example Apple's {"reason":"BadJwtToken"}.
+                    const reason = [status ?? error.message, error.body]
+                        .filter(Boolean)
+                        .join(' ');
+                    this.logger.warn(
+                        `Reminder not sent: ${reason} (${deviceOf(reminder)})`,
+                    );
                     return;
                 }
                 await wait(delay);

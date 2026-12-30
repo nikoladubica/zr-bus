@@ -17,6 +17,8 @@ import { TimetableModule } from './timetable/timetable.module';
 import { OsmModule } from './osm/osm.module';
 import { SuburbanModule } from './suburban/suburban.module';
 import { PushModule } from './push/push.module';
+import { LogsModule } from './app-logs/logs.module';
+import { VisitsModule } from './visits/visits.module';
 
 @Module({
     imports: [
@@ -37,6 +39,8 @@ import { PushModule } from './push/push.module';
         OsmModule,
         SuburbanModule,
         PushModule,
+        LogsModule,
+        VisitsModule,
     ],
     controllers: [AppController],
     providers: [AppService],

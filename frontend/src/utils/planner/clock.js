@@ -21,6 +21,15 @@ export const belgradeDayType = (date = new Date()) => {
     return 'workday';
 };
 
+const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: BELGRADE, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** 'YYYY-MM-DD' */
+export const belgradeDate = (date = new Date()) => {
+    const parts = dateFormat.formatToParts(date);
+    const read = (type) => parts.find((part) => part.type === type)?.value;
+    return `${read('year')}-${read('month')}-${read('day')}`;
+};
+
 export const belgradeMinuteOfDay = (date = new Date()) => {
     const { hour, minute } = partsOf(date);
     return hour * 60 + minute;
