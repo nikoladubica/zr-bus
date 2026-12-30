@@ -35,4 +35,14 @@ export class VisitsController {
     ) {
         if (!isBot(userAgent)) await this.service.count(body?.first === true);
     }
+
+    @Post('time')
+    @HttpCode(204)
+    async addTime(
+        @Body() body: { seconds?: unknown; counted?: unknown },
+        @Headers('user-agent') userAgent?: string,
+    ) {
+        if (!isBot(userAgent))
+            await this.service.addTime(body?.seconds, body?.counted);
+    }
 }

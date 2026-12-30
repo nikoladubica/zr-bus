@@ -84,6 +84,7 @@ Routes are stored as MySQL geometry `LineString` (SRID 4326); queries use `ST_As
 | POST | /logs/reminder-failed | A device reports why push did not work; 30 per minute for all devices together |
 | GET | /visits?days=7\|30\|90 | Visitors per day and the total of devices (admin) |
 | POST | /visits | Counts one visitor for today |
+| POST | /visits/time | Adds a visit's time on screen to today's totals |
 | GET | /timetable?day=workday\|saturday\|sunday | Compact city-line timetable: per line variant, ordered `[location_id, [minutes]]`; cached 10 min |
 
 ## Frontend State (Zustand)
@@ -110,7 +111,7 @@ Two-factor works with Google Authenticator (`auth/totp.ts`, SHA-1, 6 digits, 30 
 
 ## Admin log and visits
 
-`AppLogger` (`app-logs/`) replaces Nest's logger: everything still goes to the console, and warnings, errors and the app's own `Logger.log` messages are also kept in `app_logs` for 14 days (tab "Dnevnik"). Use `new Logger(Name.name)` and never log push endpoints or other visitor data. `utils/visits.js` counts each device once per Belgrade day; the device remembers the day itself (localStorage `zrbus_last_visit`), so the server stores only daily totals in `visit_days` (tab "Posete"). Signed-in admins and known bots are not counted. The service worker must not cache `/auth`, `/logs` or `/visits` (`UNCACHED` in `src/sw.js`).
+`AppLogger` (`app-logs/`) replaces Nest's logger: everything still goes to the console, and warnings, errors and the app's own `Logger.log` messages are also kept in `app_logs` for 14 days (tab "Dnevnik"). Use `new Logger(Name.name)` and never log push endpoints or other visitor data. `utils/visits.js` counts each device once per Belgrade day; the device remembers the day itself (localStorage `zrbus_last_visit`), so the server stores only daily totals in `visit_days` (tab "Posete"). It also adds up the time on screen: when the app is hidden it posts `{ seconds, counted }` for the visit so far, so a visit that goes on after a break under 30 min moves to its new length group instead of counting twice. A visit lives only in memory, counts at most 30 min and never crosses midnight. `src/sw.js` routes POSTs past the worker (`addRoutes`), because a closing page's last report is otherwise often lost; Safari and Firefox may not support that. The privacy note on `/o-nama` describes exactly this; update it when what is stored changes. Signed-in admins and known bots are not counted. The service worker must not cache `/auth`, `/logs` or `/visits` (`UNCACHED` in `src/sw.js`).
 
 ## i18n
 
@@ -134,7 +135,7 @@ MapLibre GL via react-map-gl 8 with a self-hosted PMTiles basemap (Protomaps sty
 - Weekend timetables: the DB only has weekday data, so Saturday and Sunday plans and boards are empty.
 - Guide fares section is a placeholder.
 - Without VAPID keys or migration 010, reminders fall back to a service worker timer that only works while the app is open; on iPhone and iPad they cannot be set at all.
-- Without migration 011 the admin tabs "Posete" and "Dnevnik" show an error and nothing is counted or logged.
+- Without migration 011 the admin tabs "Posete" and "Dnevnik" show an error and nothing is counted or logged. Without migration 013 "Posete" shows an error and no time is stored, but visitors are still counted.
 - Without migration 012 nobody can sign in to the admin, so run it before deploying.
 - The planner covers today only, so a reminder cannot be set for tomorrow.
 

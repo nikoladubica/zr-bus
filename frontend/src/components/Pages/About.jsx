@@ -63,6 +63,12 @@ const About = () => {
                 <p className="mt-2 mb-0 text-sm leading-[1.55] text-ink-2">{t('about.sourcesMaps')}</p>
                 <p className="m-0 mt-2 text-sm leading-[1.55] text-ink-3">{t('about.weekend')}</p>
             </section>
+
+            <section className="mt-3 rounded-card bg-surface-2 px-[18px] py-4">
+                <h2 className="m-0 mb-1.5 text-base font-extrabold tracking-[-0.01em] text-ink">{t('about.privacy')}</h2>
+                <p className="m-0 text-sm leading-[1.55] text-ink-2">{t('about.privacyBody')}</p>
+                <p className="mt-2 mb-0 text-sm leading-[1.55] text-ink-2">{t('about.privacyDevice')}</p>
+            </section>
         </>
     );
 };

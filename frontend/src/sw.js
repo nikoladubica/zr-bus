@@ -15,7 +15,12 @@ const apiPath = apiPathname.replace(/\/?$/, '/');
 const API_CACHE = 'api-responses';
 
 // A new version takes over at once; a page still on the old one recovers through reloadOnce (index.html).
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  // A page that is closing cannot wait for this worker, and its last report (visit time) would be lost.
+  // Browsers without static routing still send it through the worker.
+  event.addRoutes?.({ condition: { requestMethod: 'POST' }, source: 'network' });
+});
 self.addEventListener('activate', (event) => {
   event.waitUntil(Promise.all([self.clients.claim(), caches.delete('api-data')]));
 });
