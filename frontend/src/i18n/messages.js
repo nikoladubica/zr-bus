@@ -317,6 +317,15 @@ const messages = {
         lat: 'Red vožnje za subotu i nedelju još nije unet.',
         en: 'The Saturday and Sunday timetables have not been entered yet.',
     },
+    'about.privacy': { lat: 'Privatnost', en: 'Privacy' },
+    'about.privacyBody': {
+        lat: 'Posete i vreme provedeno u aplikaciji brojimo anonimno, samo kao dnevne zbirove. Uz njih ne čuvamo ko ste, koji uređaj koristite ni koje ste stranice otvorili.',
+        en: 'We count visits and time spent in the app anonymously, only as daily totals. We do not store who you are, which device you use or which pages you opened with them.',
+    },
+    'about.privacyDevice': {
+        lat: 'Za to vaš uređaj pamti samo dan poslednje posete, da vas ne bismo brojali dvaput istog dana.',
+        en: 'For this, your device remembers only the day of your last visit, so that you are not counted twice on the same day.',
+    },
 
     'page.links': { lat: 'Brze veze', en: 'Quick links' },
     'page.intercity': { lat: 'Međugradske linije', en: 'Intercity lines' },

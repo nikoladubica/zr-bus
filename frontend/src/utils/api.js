@@ -25,6 +25,7 @@ export const PUSH_REMINDERS = `${API_URL}/push/reminders`;
 export const LOGS_API = `${API_URL}/logs`;
 export const REMINDER_FAILED = `${LOGS_API}/reminder-failed`;
 export const VISITS_API = `${API_URL}/visits`;
+export const VISIT_TIME = `${VISITS_API}/time`;
 
 export const SURVEY_API = `${API_URL}/survey`;
 export const OSM_API = `${API_URL}/osm`;

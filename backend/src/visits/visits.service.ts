@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { MoreThanOrEqual, Repository } from 'typeorm';
 import { VISIT_DAYS_REPOSITORY } from 'src/utils/constants';
 import { VisitDay } from './visit-day.entity';
-import { belgradeDay, fillDays, lastDays } from './visits.logic';
+import { belgradeDay, fillDays, lastDays, timeChange } from './visits.logic';
 
 @Injectable()
 export class VisitsService {
@@ -17,6 +17,23 @@ export class VisitsService {
         await this.visitDays.query(
             `INSERT INTO visit_days (day, visitors, new_visitors) VALUES (?, 1, ?)
              ON DUPLICATE KEY UPDATE visitors = visitors + 1, new_visitors = new_visitors + ?`,
+            [belgradeDay(), added, added],
+        );
+    }
+
+    async addTime(seconds: unknown, counted: unknown) {
+        const change = timeChange(seconds, counted);
+        if (!change) return;
+        const { added, from, to } = change;
+        // Column names come from a fixed list in timeChange, never from the request.
+        const move =
+            from === to
+                ? ''
+                : `, ${to} = ${to} + 1` +
+                  (from ? `, ${from} = GREATEST(0, ${from} - 1)` : '');
+        await this.visitDays.query(
+            `INSERT INTO visit_days (day, time_seconds, ${to}) VALUES (?, ?, 1)
+             ON DUPLICATE KEY UPDATE time_seconds = time_seconds + ?${move}`,
             [belgradeDay(), added, added],
         );
     }
