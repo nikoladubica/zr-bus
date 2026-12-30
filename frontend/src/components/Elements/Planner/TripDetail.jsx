@@ -62,6 +62,7 @@ const TripDetail = ({ option, from, to, nowMin, isDesktop, timetable, stopsById,
         });
         if (result === 'blocked') onNotice(t('stop.notifBlocked'));
         else if (result === 'late') onNotice(t('reminder.tooLate', { n: REMINDER_LEAD_MIN }));
+        else if (result === 'unavailable') onNotice(t('reminder.unavailable'));
         else if (result !== 'ok') onNotice(t('reminder.failed'));
     };
 

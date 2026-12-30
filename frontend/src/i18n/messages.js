@@ -509,6 +509,10 @@ const messages = {
     },
     'reminder.bodyWalk': { lat: 'Krenite u {leave} pešice. Odredište: {dest}.', en: 'Leave at {leave} on foot. Destination: {dest}.' },
     'reminder.demoTitle': { lat: 'Proba: {title}', en: 'Trial: {title}' },
+    'reminder.unavailable': {
+        lat: 'Podsetnik nije uključen. Obaveštenja trenutno nisu dostupna, pokušajte kasnije.',
+        en: 'The alert was not set. Notifications are not available right now, try again later.',
+    },
     'reminder.failed': { lat: 'Podsetnik nije sačuvan. Pokušajte ponovo.', en: 'The alert was not saved. Try again.' },
     'reminder.cancelFailed': {
         lat: 'Otkazivanje nije uspelo. Proverite internet i pokušajte ponovo.',

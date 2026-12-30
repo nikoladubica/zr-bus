@@ -32,7 +32,7 @@ const StopDetailView = () => {
     const favourites = useStore((state) => state.favourites);
     const toggleFavourite = useStore((state) => state.toggleFavourite);
     const clearSelectedStop = useStore((state) => state.clearSelectedStop);
-    const { schedule, cancel, isScheduled, permDenied } = useReminders();
+    const { schedule, cancel, isScheduled, problem } = useReminders();
 
     const rootRef = useRef(null);
     const listRef = useRef(null);
@@ -131,7 +131,7 @@ const StopDetailView = () => {
                 </Link>
             </div>
 
-            {permDenied && <p className="mt-3 mb-0 text-xs text-soon">{t('stop.notifBlocked')}</p>}
+            {problem && <p className="mt-3 mb-0 text-xs text-soon">{t(problem)}</p>}
 
             {timetableEmpty && (
                 <Card className="mt-3.5 text-[15px] font-bold text-ink">

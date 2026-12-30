@@ -1,14 +1,22 @@
-import { PUSH_KEY, PUSH_REMINDERS } from './api';
+import { isPwaInstalled } from '../hooks/usePwaInstall';
+import { PUSH_KEY, PUSH_REMINDERS, REMINDER_FAILED } from './api';
 
 const STORAGE_KEY = 'zrbus_reminders';
 const READY_TIMEOUT_MS = 8000;
 const REQUEST_TIMEOUT_MS = 8000;
 
+export const isAppleMobile = () =>
+    /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+// iOS stops the service worker soon after the app leaves the screen, so its timer cannot be relied on there.
+const canRemindLocally = () => !isAppleMobile();
+
 const load = () => {
     if (typeof localStorage === 'undefined') return {};
     try {
         const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-        return Object.fromEntries(Object.entries(stored).filter(([, entry]) => entry.fireAt > Date.now()));
+        const isPending = ({ fireAt, via }) => fireAt > Date.now() && (via === 'push' || canRemindLocally());
+        return Object.fromEntries(Object.entries(stored).filter(([, entry]) => isPending(entry)));
     } catch {
         return {};
     }
@@ -37,9 +45,6 @@ export const subscribeReminders = (listener) => {
     return () => listeners.delete(listener);
 };
 
-export const isAppleMobile = () =>
-    /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
 /** 'ok', 'install' (iPhone and iPad allow notifications only in the installed app) or 'none'. */
 export const notificationSupport = () => {
     if ('Notification' in window && 'serviceWorker' in navigator) return 'ok';
@@ -50,7 +55,7 @@ const withTimeout = (promise, ms) =>
     Promise.race([
         promise,
         new Promise((_, reject) => {
-            setTimeout(() => reject(new Error('timeout')), ms);
+            setTimeout(() => reject(new Error('service worker not ready')), ms);
         }),
     ]);
 
@@ -86,7 +91,17 @@ const subscribeToPush = async (registration) => {
     return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
 };
 
-/** Resolves to 'ok', 'blocked' (no permission) or 'failed'. */
+/** Tells the admin log why push did not work. Never disturbs the visitor. */
+const reportFailure = (error) => {
+    fetch(REMINDER_FAILED, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: `${error.name}: ${error.message}`, installed: isPwaInstalled() }),
+        keepalive: true,
+    }).catch(() => {});
+};
+
+/** Resolves to 'ok', 'blocked' (no permission), 'unavailable' (iPhone and iPad without push) or 'failed'. */
 export const addReminder = async (tag, reminder) => {
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') return 'blocked';
@@ -94,7 +109,8 @@ export const addReminder = async (tag, reminder) => {
     let registration;
     try {
         registration = await serviceWorkerReady();
-    } catch {
+    } catch (error) {
+        reportFailure(error);
         return 'failed';
     }
 
@@ -103,7 +119,9 @@ export const addReminder = async (tag, reminder) => {
         const subscription = await subscribeToPush(registration);
         await request(PUSH_REMINDERS, 'POST', { ...reminder, tag, subscription });
         sent = { via: 'push', endpoint: subscription.endpoint };
-    } catch {
+    } catch (error) {
+        reportFailure(error);
+        if (!canRemindLocally()) return 'unavailable';
         registration.active.postMessage({ ...reminder, tag, type: 'SCHEDULE_NOTIFICATION' });
         sent = { via: 'local' };
     }

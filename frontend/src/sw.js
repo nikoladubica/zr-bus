@@ -32,9 +32,14 @@ registerRoute(
   }
 );
 
+// Reminders and the admin's logs and visits must never come from the cache.
+const UNCACHED = ['push/', 'logs', 'visits'].map((path) => `${apiPath}${path}`);
+
 registerRoute(
   ({ url }) =>
-    url.origin === apiOrigin && url.pathname.startsWith(apiPath) && !url.pathname.startsWith(`${apiPath}push/`),
+    url.origin === apiOrigin &&
+    url.pathname.startsWith(apiPath) &&
+    !UNCACHED.some((path) => url.pathname.startsWith(path)),
   new StaleWhileRevalidate({
     cacheName: API_CACHE,
     plugins: [

@@ -17,6 +17,12 @@ export const LEAD_MIN = 5;
 const MINUTE_MS = 60 * 1000;
 const NONE = {};
 
+const PROBLEMS = {
+    blocked: 'stop.notifBlocked',
+    unavailable: 'reminder.unavailable',
+    failed: 'reminder.failed',
+};
+
 // Trial reminders follow the chosen time, so they mean nothing once that time changes.
 subscribeAppClock(() => {
     Object.entries(getReminders()).forEach(([tag, entry]) => {
@@ -31,9 +37,9 @@ const makeTag = ({ lineId, stopId, depMins }) =>
 export const useReminders = () => {
     const { t } = useLanguage();
     const reminders = useSyncExternalStore(subscribeReminders, getReminders, () => NONE);
-    const [permDenied, setPermDenied] = useState(false);
+    const [problem, setProblem] = useState(null);
 
-    /** Resolves to 'ok', 'late', 'blocked', 'unsupported' or 'failed'. */
+    /** Resolves to 'ok', 'late', 'blocked', 'unavailable', 'unsupported' or 'failed'. */
     const schedule = useCallback(
         async ({ title, body, url = '/', leadMin = LEAD_MIN, ...key }) => {
             if (notificationSupport() !== 'ok') return 'unsupported';
@@ -51,7 +57,7 @@ export const useReminders = () => {
                 fireAt,
                 expiresAt: fireAt + leadMin * MINUTE_MS,
             });
-            setPermDenied(result === 'blocked');
+            setProblem(PROBLEMS[result] ?? null);
             return result;
         },
         [t],
@@ -70,5 +76,6 @@ export const useReminders = () => {
 
     const isScheduled = useCallback((lineId, stopId, depMins) => !!find({ lineId, stopId, depMins }), [find]);
 
-    return { schedule, cancel, find, isScheduled, permDenied };
+    /** problem: translation key of why the last reminder was not set, or null. */
+    return { schedule, cancel, find, isScheduled, problem };
 };
